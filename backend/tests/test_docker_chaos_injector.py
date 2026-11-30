@@ -143,6 +143,33 @@ class TestInject:
         assert not result.success
         assert any(c[:3] == ["docker", "network", "connect"] for c in service.calls)
 
+    @pytest.mark.asyncio
+    async def test_sandbox_failure_skips_rollback(self):
+        """샌드박스 준비가 실패하면 되돌릴 것이 없다. 실패 원인을 그대로 알린다."""
+        injector, service = _injector()
+
+        async def fail_ensure(**_):
+            raise RuntimeError("sandbox unavailable")
+
+        service.ensure = fail_ensure
+        result = await injector.inject(NETWORK_DISCONNECT, NS)
+        assert not result.success
+        assert result.message == "sandbox unavailable"
+        assert service.calls == []
+
+    @pytest.mark.asyncio
+    async def test_workload_failure_skips_rollback(self):
+        """훈련 컨테이너 준비가 실패하면 장애를 적용하지 않았으니 되돌리지 않는다."""
+        injector, service = _injector()
+
+        def fail_prepare(sandbox):
+            raise RuntimeError("image pull failed")
+
+        service.ensure_training_workload = fail_prepare
+        result = await injector.inject(NETWORK_DISCONNECT, NS)
+        assert not result.success
+        assert service.calls == []
+
 
 class TestRevert:
     @pytest.mark.asyncio

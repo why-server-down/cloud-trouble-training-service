@@ -510,3 +510,49 @@ describe('힌트 질문은 버리지 않는다 (FE-28)', () => {
     expect(mocked.askTutor.mock.calls[1][1]).toBe('힌트 1단계를 주세요.')
   })
 })
+
+
+describe('튜터 답변 서식 (FE-11)', () => {
+  it('강조, 제목, 중첩 목록, 명령어와 표를 웹 요소로 표시한다', async () => {
+    mocked.askTutor.mockResolvedValue(answer({ response: [
+      '### 진단 순서',
+      '',
+      '**상태**를 확인하세요.',
+      '',
+      '1. Pod 확인',
+      '   - 이벤트 확인',
+      '2. 이미지 확인',
+      '',
+      '```sh',
+      'kubectl get pods',
+      'kubectl describe pod nginx',
+      '```',
+      '',
+      '| 상태 | 의미 |',
+      '| --- | --- |',
+      '| Pending | 대기 |',
+    ].join('\n') }))
+    const { container } = renderChat()
+    await askOnce()
+    expect(await screen.findByRole('heading', { name: '진단 순서' })).toBeTruthy()
+    expect(container.querySelector('.chat-message-content strong')?.textContent).toBe('상태')
+    expect(container.querySelector('ol > li > ul > li')?.textContent).toBe('이벤트 확인')
+    expect(container.querySelector('pre code')?.textContent).toBe('kubectl get pods\nkubectl describe pod nginx\n')
+    expect(screen.getByRole('table')).toBeTruthy()
+    expect(container.querySelector('.chat-message.assistant')?.textContent).not.toContain('###')
+  })
+
+  it('HTML과 위험한 링크를 실행하지 않고 사용자의 문법은 그대로 보존한다', async () => {
+    mocked.askTutor.mockResolvedValue(answer({ response:
+      '**안내** [위험 링크](javascript:alert%281%29) [공식 문서](https://kubernetes.io/docs/)\n\n<script>alert(1)</script>\n\n![외부 이미지](https://example.com/tracker.png)',
+    }))
+    const { container } = renderChat()
+    await askOnce('**내 질문**')
+    expect(await screen.findByText('안내')).toBeTruthy()
+    expect(container.querySelector('script')).toBeNull()
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.queryByRole('link', { name: '위험 링크' })).toBeNull()
+    expect(screen.getByRole('link', { name: '공식 문서' }).getAttribute('rel')).toBe('noopener noreferrer')
+    expect(screen.getByText('**내 질문**')).toBeTruthy()
+  })
+})
