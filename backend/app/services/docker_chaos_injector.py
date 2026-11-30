@@ -63,6 +63,10 @@ class DockerChaosInjector(BaseChaosInjector):
         chaos_id = f"{chaos_type.replace('_', '-')}-{uuid.uuid4().hex[:8]}"
         apply_handler, revert_handler = handlers
         loop = asyncio.get_running_loop()
+        # 준비 단계(샌드박스·훈련 컨테이너·스냅샷)에서 실패하면 되돌릴 장애가 없다.
+        # 그때 되돌리기를 돌리면 샌드박스가 없어 엉뚱한 오류를 남기거나, 멀쩡한
+        # 컨테이너를 건드린다. 장애 적용을 시작한 뒤에만 되돌린다.
+        applying = False
 
         try:
             sandbox = await self._ensure_sandbox(namespace)
@@ -72,14 +76,18 @@ class DockerChaosInjector(BaseChaosInjector):
             snapshot = await loop.run_in_executor(
                 None, lambda: self._snapshot(sandbox)
             )
+            applying = True
             await loop.run_in_executor(None, lambda: apply_handler(self, sandbox))
         except Exception as exc:
             logger.exception("docker chaos inject failed", extra={"namespace": namespace})
             # 부분 적용이 남지 않도록 되돌린 뒤 실패를 알린다.
-            try:
-                await loop.run_in_executor(None, lambda: revert_handler(self, sandbox))
-            except Exception:
-                logger.exception("partial docker chaos rollback failed")
+            if applying:
+                try:
+                    await loop.run_in_executor(
+                        None, lambda: revert_handler(self, sandbox)
+                    )
+                except Exception:
+                    logger.exception("partial docker chaos rollback failed")
             return ChaosResult(
                 success=False,
                 chaos_id=f"error-{uuid.uuid4().hex[:8]}",
