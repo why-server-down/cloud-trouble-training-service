@@ -64,6 +64,24 @@ describe('온보딩 투어 접근성 (FE-24)', () => {
   })
 })
 
+describe('다른 대화상자와 겹칠 때 (FE-28)', () => {
+  it('일시정지하면 숨고 키 입력을 받지 않으며, 풀리면 보던 단계로 돌아온다', () => {
+    const onClose = vi.fn()
+    const { rerender } = render(<OnboardingTour steps={steps} run onClose={onClose} />)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' })
+    expect(screen.getByRole('dialog', { name: '둘째 단계' })).toBeTruthy()
+
+    rerender(<OnboardingTour steps={steps} run paused onClose={onClose} />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // 확인창의 Escape 가 숨은 투어까지 닫으면 안 된다.
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+
+    rerender(<OnboardingTour steps={steps} run onClose={onClose} />)
+    expect(screen.getByRole('dialog', { name: '둘째 단계' })).toBeTruthy()
+  })
+})
+
 describe('투어 카드 배치 (FE-28)', () => {
   const setViewport = (width: number, height: number) => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
