@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { ApiError, askTutor, TutorSource } from '../../services/api'
 import { getEnvironmentMeta } from '../../config/environments'
 import { getSafeSourceHref } from '../../utils/tutorSources'
@@ -86,54 +88,33 @@ const CANCELLABLE_AFTER_MS = 15000
 const RATE_LIMIT_FALLBACK_COOLDOWN_SEC = 5
 
 
-const renderInlineText = (text: string) => {
-  const parts = text.split(/(`[^`]+`)/g)
-
-  return parts.map((part, index) => {
-    if (part.startsWith('`') && part.endsWith('`')) {
-      return <code key={`${part}-${index}`}>{part.slice(1, -1)}</code>
-    }
-
-    return <React.Fragment key={`${part}-${index}`}>{part}</React.Fragment>
-  })
-}
-
-const ChatMessageContent: React.FC<{ text: string }> = ({ text }) => {
-  const blocks = text
-    .replace(/\r\n/g, '\n')
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean)
+const ChatMessageContent: React.FC<{ text: string; role: ChatMessage['role'] }> = ({ text, role }) => {
+  if (role === 'user') {
+    return <div className="chat-message-content chat-message-plain">{text}</div>
+  }
 
   return (
     <div className="chat-message-content">
-      {blocks.map((block, blockIndex) => {
-        const lines = block.split('\n').map((line) => line.trim()).filter(Boolean)
-        const isList = lines.length > 1 && lines.every((line) => /^(\d+\.|[-*])\s+/.test(line))
-
-        if (isList) {
-          return (
-            <ul key={`${block}-${blockIndex}`} className="chat-list">
-              {lines.map((line, lineIndex) => (
-                <li key={`${line}-${lineIndex}`}>
-                  {renderInlineText(line.replace(/^(\d+\.|[-*])\s+/, ''))}
-                </li>
-              ))}
-            </ul>
-          )
-        }
-
-        return (
-          <p key={`${block}-${blockIndex}`}>
-            {lines.map((line, lineIndex) => (
-              <React.Fragment key={`${line}-${lineIndex}`}>
-                {lineIndex > 0 && <br />}
-                {renderInlineText(line)}
-              </React.Fragment>
-            ))}
-          </p>
-        )
-      })}
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        skipHtml
+        components={{
+          a: ({ href, children }) => {
+            const safeHref = getSafeSourceHref(href)
+            return safeHref
+              ? <a href={safeHref} target="_blank" rel="noopener noreferrer">{children}</a>
+              : <span>{children}</span>
+          },
+          img: ({ alt }) => <span>{alt}</span>,
+          table: ({ children }) => (
+            <div className="chat-table-scroll" role="region" aria-label="답변 표" tabIndex={0}>
+              <table>{children}</table>
+            </div>
+          ),
+        }}
+      >
+        {text}
+      </ReactMarkdown>
     </div>
   )
 }
@@ -507,7 +488,7 @@ const TutorChat: React.FC<TutorChatProps> = ({
                   있으니 그대로 따르지 마세요.
                 </p>
               )}
-              <ChatMessageContent text={message.text} />
+              <ChatMessageContent text={message.text} role={message.role} />
               {message.fallback && (
                 <p className="chat-fallback-note">
                   AI 응답을 받지 못해 준비된 안내로 대체했습니다. 환경 관측 정보가 반영되지

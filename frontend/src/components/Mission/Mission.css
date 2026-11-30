@@ -698,7 +698,35 @@
 .chat-message-content {
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
 }
+
+.chat-message-plain {
+  white-space: pre-wrap;
+}
+
+.chat-message-content :is(p, h1, h2, h3, h4, h5, h6, ul, ol, pre, blockquote) {
+  margin: 0;
+}
+
+.chat-message-content :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.chat-message-content > :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
+  margin-top: var(--space-2);
+}
+
+.chat-message-content :is(ul, ol) {
+  padding-left: var(--space-5);
+}
+
+.chat-message-content ul { list-style: disc; }
+.chat-message-content ol { list-style: decimal; }
+.chat-message-content li + li { margin-top: var(--space-1); }
+.chat-message-content li > :is(ul, ol, p):not(:first-child) { margin-top: var(--space-1); }
 
 .chat-message-content code {
   padding: 1px var(--space-1);
@@ -712,11 +740,56 @@
   box-decoration-break: clone;
 }
 
-.chat-list {
-  display: grid;
-  gap: var(--space-1);
-  padding-left: var(--space-5);
+.chat-message-content pre {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+  white-space: pre;
 }
+
+.chat-message-content pre code {
+  padding: 0;
+  background: transparent;
+  overflow-wrap: normal;
+  box-decoration-break: slice;
+}
+
+.chat-message-content blockquote {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--text-tertiary);
+  color: var(--text-secondary);
+}
+
+.chat-message-content a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chat-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.chat-message-content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.chat-message-content :is(th, td) {
+  border: 1px solid var(--separator-strong);
+  padding: var(--space-2);
+  text-align: left;
+}
+
+.chat-message-content th { background: var(--fill-2); }
+.chat-message-content hr { width: 100%; border: 0; border-top: 1px solid var(--separator-strong); }
 
 .chat-message-loading {
   display: flex;
