@@ -12,6 +12,8 @@ export type TourStep = {
 interface OnboardingTourProps {
   steps: TourStep[]
   run: boolean
+  /** 다른 대화상자가 떠 있는 동안 잠시 숨긴다. run 과 달리 진행 단계를 처음으로 되돌리지 않는다. */
+  paused?: boolean
   onClose: () => void
   onStepChange?: (step: TourStep, index: number) => void
 }
@@ -115,7 +117,8 @@ const getTooltipPosition = (rect: TargetRect | null, placement: TourStep['placem
   }
 }
 
-function OnboardingTour({ steps, run, onClose, onStepChange }: OnboardingTourProps) {
+function OnboardingTour({ steps, run, paused = false, onClose, onStepChange }: OnboardingTourProps) {
+  const visible = run && !paused
   const [stepIndex, setStepIndex] = useState(0)
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null)
   const cardRef = useRef<HTMLElement | null>(null)
@@ -146,20 +149,20 @@ function OnboardingTour({ steps, run, onClose, onStepChange }: OnboardingTourPro
 
   /* 투어를 연 요소. 닫힌 뒤 focus 를 돌려준다. */
   useEffect(() => {
-    if (!run) return
+    if (!visible) return
     const opener = document.activeElement
     return () => {
       if (opener instanceof HTMLElement && document.contains(opener)) opener.focus()
     }
-  }, [run])
+  }, [visible])
 
   /* 열릴 때와 단계가 바뀔 때 카드로 focus 를 옮긴다 (설계 문서 8). */
   useEffect(() => {
-    if (run) cardRef.current?.focus({ preventScroll: true })
-  }, [run, stepIndex])
+    if (visible) cardRef.current?.focus({ preventScroll: true })
+  }, [visible, stepIndex])
 
   useEffect(() => {
-    if (!run || !currentStep) return
+    if (!visible || !currentStep) return
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const card = cardRef.current
@@ -205,10 +208,10 @@ function OnboardingTour({ steps, run, onClose, onStepChange }: OnboardingTourPro
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [currentStep, onClose, run, stepIndex, steps.length])
+  }, [currentStep, onClose, visible, stepIndex, steps.length])
 
   useLayoutEffect(() => {
-    if (!run || !currentStep) return
+    if (!visible || !currentStep) return
 
     onStepChange?.(currentStep, stepIndex)
 
@@ -226,9 +229,9 @@ function OnboardingTour({ steps, run, onClose, onStepChange }: OnboardingTourPro
       window.removeEventListener('resize', updateTarget)
       window.removeEventListener('scroll', updateTarget, true)
     }
-  }, [currentStep, onStepChange, run, stepIndex])
+  }, [currentStep, onStepChange, visible, stepIndex])
 
-  if (!run || !currentStep) return null
+  if (!visible || !currentStep) return null
 
   const goNext = () => {
     if (isLastStep) {

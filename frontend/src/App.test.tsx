@@ -85,6 +85,8 @@ const sessionFor = (environment: EnvironmentId): SessionResponse => ({
   is_active: true,
 })
 
+let warnSpy: ReturnType<typeof vi.spyOn>
+
 const notFound = () => Promise.reject(new api.ApiError('없음', 404))
 
 beforeEach(() => {
@@ -92,6 +94,17 @@ beforeEach(() => {
   localStorage.setItem('token', 'test-token')
   // jsdom 에는 scrollIntoView 가 없다. TutorChat 이 마운트되면 그대로 터진다.
   window.HTMLElement.prototype.scrollIntoView = vi.fn()
+  // 관측 패널의 Prometheus probe 가 실제 네트워크로 나가지 않게 막는다. 응답은
+  // 연결 실패와 같게 두고(기존 동작 유지), 그 경고만 걸러 진짜 경고가 묻히지 않게 한다.
+  // 관측을 검증하는 테스트(FE-08)는 자기 응답으로 다시 stub 한다.
+  vi.stubGlobal('fetch', vi.fn(async () => {
+    throw new TypeError('fetch failed')
+  }))
+  const warn = console.warn
+  warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+    if (args[0] === 'Grafana data readiness probe failed:') return
+    warn(...args)
+  })
 
   mocked.createTerminalSession.mockImplementation(async (_token, environment) =>
     sessionFor(environment),
@@ -118,6 +131,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  warnSpy.mockRestore()
+  vi.unstubAllGlobals()
 })
 
 const tab = (label: string) => screen.getByRole('tab', { name: new RegExp(label) })
