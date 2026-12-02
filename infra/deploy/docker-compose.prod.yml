@@ -14,12 +14,21 @@
 
 services:
   frontend:
+    # 기본 compose 의 3000 을 대체한다. ports 는 compose 파일끼리 합쳐지므로
+    # !override 없이 적으면 3000 도 함께 열려 충돌한다(compose v2.24.4 이상 필요).
+    # 바인드 주소는 기본 127.0.0.1 이다. 호스트에 직접 설치한 nginx 는 이 주소로 닿는다.
+    # 0.0.0.0 으로 바꾸면 Docker 가 ufw 를 우회해 포트가 인터넷에 그대로 열린다.
+    ports: !override
+      - "${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-3080}:80"
     build:
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:?배포 도메인을 VITE_API_BASE_URL 에 지정하세요 (예 https://afterfail.example.com)}
         VITE_WS_BASE_URL: ${VITE_WS_BASE_URL:?배포 도메인을 VITE_WS_BASE_URL 에 지정하세요 (예 wss://afterfail.example.com)}
 
   backend:
+    # frontend nginx 가 /api, /ws 를 내부 네트워크로 넘기므로 호스트 포트가 필요 없다.
+    # 상태 확인은 frontend 경유(curl localhost:$FRONTEND_PORT/health)로 한다.
+    ports: !reset []
     # 경로는 프로젝트 디렉터리(첫 번째 -f 파일 위치) 기준이다.
     # 모르는 키(GF_*, VITE_* 등)는 pydantic-settings 가 환경변수에서 무시한다.
     env_file:
@@ -41,6 +50,13 @@ services:
       ENABLED_ENVIRONMENTS: ${ENABLED_ENVIRONMENTS:-kubernetes,linux}
 
   postgres:
+    # backend 는 compose 내부 네트워크(postgres:5432)로 접속하므로 호스트 포트가 필요 없다.
+    # 호스트에 이미 5432 를 쓰는 Postgres 가 있어도 충돌하지 않게 아예 열지 않는다.
+    ports: !reset []
     environment:
       # 볼륨이 처음 만들어질 때만 적용된다. 이미 초기화된 볼륨은 비밀번호가 바뀌지 않는다.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 를 지정하세요}
+
+  qdrant:
+    # backend 만 내부 네트워크(qdrant:6333)로 접속한다.
+    ports: !reset []
