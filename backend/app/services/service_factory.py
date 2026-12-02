@@ -120,6 +120,7 @@ def create_scenario_service() -> ScenarioService:
         injector_for=create_chaos_injector,
         scoring_service=ScoringService(),
         validation_rule_service=ValidationRuleService(settings.PROMETHEUS_URL),
+        validation_for=create_validation_service,
     )
 
 

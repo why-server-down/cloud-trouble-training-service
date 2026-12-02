@@ -227,10 +227,16 @@ POST /api/scenarios/start-random
 **검증 흐름:**
 ```
 POST /api/scenarios/current/check
-  → ValidationRuleService.check_rules() (k8s 타입 룰 우선)
-  → 미검증 시 k8s_check_by_fault_type() fallback (fault_type → K8s API 직접 검증)
+  → ValidationRuleService.check_rules()        (AI 룰 실행, 결과는 기록만)
+  → ScenarioService._fault_resolved()          (완료 판정)
+      kubernetes: k8s_check_by_fault_type() AND fault_invariants_hold()
+      docker/linux: 그 환경 검증 서비스 check_resolution(chaos_type)  ← 고정 미션과 같은 검증기
   → 통과 시 chaos cleanup + 점수 계산
 ```
+AI 룰로 완료를 판정하지 않는다(2026-12-02). 실제 Gemini 가 만든 룰은 장애 대상이 nginx 여도
+`deployment:webapp:running` 이었고, 주입기가 정상 webapp 을 만드는 장애에서는 고치지 않아도
+통과한다. 또 룰이 실패하면 K8s 전용 fallback 으로만 넘어가 **docker/linux AI 시나리오는 정답을
+쳐도 완료되지 않았다**(실서버 E2E 에서 6/6 미완료로 확인).
 
 **fault_type → K8s 검증 쿼리 매핑:**
 | fault_type | K8s 검증 쿼리 |
