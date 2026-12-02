@@ -61,7 +61,7 @@ FAULT_TYPE_TO_CHAOS_TYPE: dict[str, str] = {
     "crash_loop":              "crash_loop",             # exit 1 command → CrashLoopBackOff
     "probe_failure":           "network_latency",        # readinessProbe 실패 → endpoint 제외
     "network_latency":         "network_latency",
-    "oom_killed":              "memory_stress",          # memory limit 6Mi → OOMKilled
+    "oom_killed":              "memory_stress",          # Chaos Mesh 메모리 부하 + limit 32Mi → OOMKilled
     "memory_stress":           "memory_stress",
     "service_selector_mismatch": "service_misconfig",
     "service_misconfig":       "service_misconfig",
@@ -197,11 +197,29 @@ class ChaosPlanCompiler:
             ))
 
         elif fault_type in ("oom_killed", "memory_stress"):
-            # memory limit 6Mi → OOMKilled
-            memory_limit = params.get("memory_limit", "6Mi")
+            # Chaos Mesh Schedule 이 StressChaos 를 반복 + memory limit 축소 → OOMKilled 반복.
+            # 실제 주입은 ChaosMeshInjector 가 고정값으로 한다. AI 가 준 memory_limit 은 쓰이지 않으므로
+            # 계획에도 남기지 않는다(기록이 실제 주입과 달라진다).
+            from app.services.chaos_injector import (
+                MEMORY_STRESS_DURATION, MEMORY_STRESS_INTERVAL, MEMORY_STRESS_LIMIT, MEMORY_STRESS_SIZE,
+            )
+
+            plan.steps.append(ChaosStep(
+                kind="chaos_mesh_create", resource="schedule", name="memory-stress", namespace=namespace,
+                spec={
+                    "schedule": MEMORY_STRESS_INTERVAL,
+                    "type": "StressChaos",
+                    "selector": {"namespaces": [namespace], "labelSelectors": {"app": target_name}},
+                    "stressors": {"memory": {"workers": 1, "size": MEMORY_STRESS_SIZE}},
+                    "duration": MEMORY_STRESS_DURATION,
+                },
+            ))
             plan.steps.append(ChaosStep(
                 kind="k8s_patch", resource="deployment", name=target_name, namespace=namespace,
-                patch={"spec": {"template": {"spec": {"containers": [{"name": target_name, "resources": {"requests": {"memory": memory_limit}, "limits": {"memory": memory_limit}}}]}}}},
+                patch={"spec": {"template": {"spec": {"containers": [{"name": target_name, "resources": {"requests": {"memory": MEMORY_STRESS_LIMIT}, "limits": {"memory": MEMORY_STRESS_LIMIT}}}]}}}},
+            ))
+            plan.rollback.append(ChaosStep(
+                kind="chaos_mesh_delete", resource="schedule", name="memory-stress", namespace=namespace,
             ))
             plan.rollback.append(ChaosStep(
                 kind="k8s_patch", resource="deployment", name=target_name, namespace=namespace,
