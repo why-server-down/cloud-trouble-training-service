@@ -22,7 +22,7 @@ curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.34 sh -s - server \
 | 옵션 | 이유 |
 |---|---|
 | `INSTALL_K3S_CHANNEL=v1.34` | 기본(stable) 채널은 훨씬 새 버전이다. 샌드박스 toolbox 이미지(`alpine/k8s:1.34.1`)와 kubectl 마이너 버전을 맞춘다 |
-| `--disable traefik` | k3s 기본 Ingress가 호스트 80/443을 잡아 Caddy와 충돌한다 |
+| `--disable traefik` | k3s 기본 Ingress가 호스트 80/443을 잡아 호스트 nginx와 충돌한다 |
 | `--disable servicelb` | LoadBalancer 서비스가 호스트 포트를 잡지 않게 한다 |
 | `--tls-san host.docker.internal` | backend 컨테이너가 이 이름으로 API 서버에 접속한다. 인증서에 없으면 TLS 검증이 실패한다 |
 
@@ -113,22 +113,65 @@ backend 이미지의 kubectl은 v1.30이라 클러스터(v1.34)와 버전 차이
 
 ## 4. 리버스 프록시 + TLS
 
-모든 포트는 `127.0.0.1`에만 열린다. 호스트에서 frontend(`FRONTEND_PORT`, 기본 `3080`)만 공개한다.
-배포 override는 frontend 포트를 3000에서 옮기고 backend(8000)·Postgres(5432)·Qdrant(6333/6334)의
-호스트 포트는 열지 않는다. 모두 compose 내부 네트워크로만 통신한다. 그래서 호스트에 이미 같은 포트를
-쓰는 서비스가 있어도 충돌하지 않는다. 상태 확인은 `curl localhost:3080/health`(frontend 경유)로 한다. `!override`·`!reset` 문법을 쓰므로
-Docker Compose v2.24.4 이상이 필요하다(`docker compose version`).
-`/api`, `/ws`는 frontend 컨테이너의 nginx가 backend로 넘긴다.
+### 열리는 포트
 
-Caddy 예시(`/etc/caddy/Caddyfile`, 인증서 자동 발급·WebSocket 처리 포함):
+호스트에 열리는 것은 frontend 하나뿐이다(`127.0.0.1:${FRONTEND_PORT}`, 기본 `3080`).
+backend(8000)·Postgres(5432)·Qdrant(6333/6334)는 호스트 포트를 열지 않고 compose 내부 네트워크로만
+통신한다. 그래서 호스트에 이미 같은 포트를 쓰는 서비스가 있어도 충돌하지 않는다.
+`/api`, `/ws`는 frontend 컨테이너의 nginx가 backend로 넘기고, 상태 확인은 `curl localhost:3080/health`로 한다.
+`!override`·`!reset` 문법을 쓰므로 Docker Compose v2.24.4 이상이 필요하다(`docker compose version`).
 
-```
-afterfail.nangman.cloud {
-    reverse_proxy 127.0.0.1:3080
+### 바인드 주소: 0.0.0.0 으로 열지 않는다
+
+| 리버스 프록시 위치 | 설정 |
+|---|---|
+| 호스트에 직접 설치한 nginx (apt) | 기본값 그대로. `127.0.0.1:3080`에 닿는다 |
+| Docker 컨테이너로 띄운 nginx | 컨테이너 안의 `127.0.0.1`은 호스트가 아니다. 그 nginx 컨테이너를 이 compose 네트워크에 붙이고 `frontend:80`으로 넘기는 것이 가장 안전하다 |
+
+`FRONTEND_BIND=0.0.0.0`도 동작은 하지만 권하지 않는다. **Docker가 게시한 포트는 iptables에서
+ufw보다 먼저 처리되므로 ufw로 막아도 3080이 인터넷에 그대로 열린다.** 그러면 TLS 없이 앱에 직접 접근할 수 있다.
+
+### nginx 예시
+
+`/etc/nginx/sites-available/afterfail` (WebSocket 업그레이드 헤더가 없으면 터미널이 연결되지 않는다):
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name afterfail.nangman.cloud;
+
+    location / {
+        proxy_pass http://127.0.0.1:3080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # 터미널 WebSocket 이 유휴 상태여도 끊지 않는다(기본 60초)
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
 }
 ```
 
+```bash
+sudo ln -s /etc/nginx/sites-available/afterfail /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d afterfail.nangman.cloud   # TLS 발급 + 443 server 블록 자동 추가
+```
+
+`map` 블록은 `http` 컨텍스트에 한 번만 있어야 한다. 다른 사이트 설정에 이미 있으면 빼고 쓴다.
 DNS A 레코드가 서버를 가리키고 80/443이 열려 있어야 인증서가 발급된다.
+
+> 앱 안쪽 frontend 컨테이너의 nginx(`frontend/nginx.conf`)는 `/ws/`에 `proxy_read_timeout`이 없어
+> 기본 60초가 적용된다. 바깥 nginx를 늘려도 터미널을 60초 넘게 입력 없이 두면 끊길 수 있다(프론트 담당 확인 필요).
 
 ## 주의
 

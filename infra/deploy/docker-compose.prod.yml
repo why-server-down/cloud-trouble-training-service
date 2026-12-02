@@ -16,8 +16,10 @@ services:
   frontend:
     # 기본 compose 의 3000 을 대체한다. ports 는 compose 파일끼리 합쳐지므로
     # !override 없이 적으면 3000 도 함께 열려 충돌한다(compose v2.24.4 이상 필요).
+    # 바인드 주소는 기본 127.0.0.1 이다. 호스트에 직접 설치한 nginx 는 이 주소로 닿는다.
+    # 0.0.0.0 으로 바꾸면 Docker 가 ufw 를 우회해 포트가 인터넷에 그대로 열린다.
     ports: !override
-      - "127.0.0.1:${FRONTEND_PORT:-3080}:80"
+      - "${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-3080}:80"
     build:
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:?배포 도메인을 VITE_API_BASE_URL 에 지정하세요 (예 https://afterfail.example.com)}
