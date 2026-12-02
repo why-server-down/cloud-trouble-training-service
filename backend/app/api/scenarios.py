@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core import environments
+from app.core.admin import is_admin
 from app.core.config import settings
 from app.core.database import get_db
 from app.models import User
@@ -46,7 +47,9 @@ async def start_random_scenario(
             environment=body.environment,
             # 클라이언트가 보낸 demo_unlock 만으로 잠금을 풀 수 없게 한다. 서버 설정이
             # 켜져 있을 때만 시연용 해제를 허용한다(그 경우 어차피 전부 unlocked 다).
-            allow_demo_unlock=body.demo_unlock and settings.DEMO_UNLOCK_AI_SCENARIOS,
+            # 어드민(ADMIN_USERNAMES)은 서버가 판단해 항상 연다.
+            allow_demo_unlock=(body.demo_unlock and settings.DEMO_UNLOCK_AI_SCENARIOS)
+            or is_admin(current_user),
             randomize=body.randomize,
         )
     except ValueError as e:
@@ -174,4 +177,7 @@ async def get_unlock_status(
     """AI 문제 더 풀기 잠금 해제 상태 조회."""
     service = get_scenario_service()
     result = await service.check_unlock_status(db, current_user.id)
+    if is_admin(current_user):
+        # 진행 수치는 그대로 보여주고 잠금만 연다.
+        result = {**result, "unlocked": True}
     return UnlockStatusResponse(**result)

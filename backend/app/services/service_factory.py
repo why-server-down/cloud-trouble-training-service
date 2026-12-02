@@ -132,3 +132,11 @@ def get_scenario_service() -> ScenarioService:
     if _scenario_service is None:
         _scenario_service = create_scenario_service()
     return _scenario_service
+
+
+def get_admin_service():
+    # 고정 미션·AI 시나리오 서비스의 싱글턴을 그대로 쓴다. 완료·종료가 그 서비스의
+    # 점수식·장애 정리 경로를 타야 하기 때문이다. (순환 import 를 피해 지연 import)
+    from app.services.admin_service import AdminService
+
+    return AdminService(get_mission_service(), get_scenario_service())

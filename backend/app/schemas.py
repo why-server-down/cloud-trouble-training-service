@@ -32,6 +32,8 @@ class UserProfileResponse(BaseModel):
     created_at: datetime
     missions_completed: int
     total_score: int
+    # 어드민 화면·버튼 노출 여부. 권한 판단은 서버가 매 요청 다시 한다.
+    is_admin: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -117,6 +119,31 @@ class MissionAttemptResponse(BaseModel):
     hints_used: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AdminActiveAttempt(BaseModel):
+    id: uuid.UUID
+    attempt_type: str
+    environment: EnvironmentId
+    title: Optional[str] = None
+    start_time: datetime
+
+
+class AdminUserSummary(BaseModel):
+    id: uuid.UUID
+    username: str
+    created_at: datetime
+    is_admin: bool
+    completed: int
+    total_score: int
+    active_attempt: Optional[AdminActiveAttempt] = None
+
+
+class AdminResetResponse(BaseModel):
+    username: str
+    attempts_deleted: int
+    scenarios_deleted: int
+    active_attempt_closed: bool
 
 
 class MissionStatusResponse(BaseModel):
