@@ -1,0 +1,59 @@
+# 배포용 Prometheus 설정. infra/monitoring/prometheus.yml(로컬 Docker Desktop용)과 같고
+# kubelet 지표 수집 대상만 다르다.
+#
+# 로컬 설정은 노드 이름을 desktop-control-plane 으로 하드코딩한다. k3s 노드 이름은 서버
+# 호스트명이라 그대로 쓰면 cadvisor·probe 지표가 비고 대시보드가 No Data 가 된다.
+# 여기서는 kube-api-proxy 를 통해 노드를 발견하고 노드 이름으로 경로를 만든다.
+# 수집 주소는 그대로 kube-api-proxy:8001 이라 instance 라벨은 로컬과 같다.
+
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+  external_labels:
+    cluster: afterfail
+
+rule_files:
+  - /etc/prometheus/recording_rules.yml
+  - /etc/prometheus/alert_rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: ["kube-state-metrics:8080"]
+
+  - job_name: backend
+    static_configs:
+      - targets: ["backend:8000"]
+
+  - job_name: kubernetes-cadvisor
+    kubernetes_sd_configs:
+      - role: node
+        api_server: http://kube-api-proxy:8001
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_node_name]
+        regex: (.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor
+      - target_label: __address__
+        replacement: kube-api-proxy:8001
+
+  - job_name: kubernetes-kubelet-probes
+    kubernetes_sd_configs:
+      - role: node
+        api_server: http://kube-api-proxy:8001
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_node_name]
+        regex: (.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/nodes/${1}/proxy/metrics/probes
+      - target_label: __address__
+        replacement: kube-api-proxy:8001
