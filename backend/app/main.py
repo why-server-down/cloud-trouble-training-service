@@ -82,7 +82,10 @@ async def lifespan(app: FastAPI):
             await purge_expired_tutor_messages(db)
         except Exception:
             logger.exception("startup retention failed")
-    await auto_ingest_if_empty()
+    # 지식베이스 적재는 기다리지 않는다. 빈 컬렉션을 채우는 데 무료 티어 분당 한도 때문에
+    # 배치마다 35초를 쉬어 수 분이 걸리고, 그동안 /health 도 응답하지 못했다(liveness 가
+    # 실패해 재시작되면 적재가 처음부터 다시 돈다). 적재 전에도 튜터는 출처 없이 답한다.
+    app.state.ingest_task = asyncio.create_task(auto_ingest_if_empty())
     yield
 
 

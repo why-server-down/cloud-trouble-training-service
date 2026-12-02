@@ -53,3 +53,38 @@ def test_rag_service_gets_backend_settings(monkeypatch):
     assert seen["settings"].AI_BACKEND == "gemini"
     assert seen["settings"].GEMINI_API_KEY == "key-from-dotenv"
     assert seen["settings"].QDRANT_URL == "http://qdrant.test:6333"
+
+
+@pytest.mark.asyncio
+async def test_ingestion_failure_does_not_escape(monkeypatch):
+    def _boom():
+        raise RuntimeError("임베딩 API 504")
+
+    monkeypatch.setattr(qdrant_init, "_run_ingestion", _boom)
+    monkeypatch.setattr(qdrant_init.settings, "AI_BACKEND", "gemini")
+    await qdrant_init.auto_ingest_if_empty()  # 예외를 밖으로 내지 않는다
+
+
+@pytest.mark.asyncio
+async def test_ingestion_runs_on_a_daemon_thread(monkeypatch):
+    # 적재 도중 서버를 내려도 인터프리터 종료가 스레드를 기다리지 않아야 한다.
+    import threading
+
+    seen = {}
+    monkeypatch.setattr(
+        qdrant_init, "_run_ingestion", lambda: seen.update(daemon=threading.current_thread().daemon)
+    )
+    monkeypatch.setattr(qdrant_init.settings, "AI_BACKEND", "gemini")
+    await qdrant_init.auto_ingest_if_empty()
+    assert seen == {"daemon": True}
+
+
+def test_startup_does_not_wait_for_ingestion():
+    """적재가 끝날 때까지 /health 도 응답하지 못했다. lifespan 은 태스크로 띄우고 기다리지 않는다."""
+    import inspect
+
+    import app.main as main
+
+    source = inspect.getsource(main.lifespan)
+    assert "await auto_ingest_if_empty()" not in source
+    assert "create_task(auto_ingest_if_empty())" in source
