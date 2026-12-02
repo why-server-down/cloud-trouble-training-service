@@ -483,11 +483,11 @@ _MOCK_FIXTURES: dict[str, list[dict]] = {
                 "nginx Pod가 지속적으로 재시작되고 있습니다. "
                 "Pod 재시작 원인을 파악하고 안정적으로 운영될 수 있도록 수정하세요."
             ),
-            "internal_summary": "nginx 메모리 limit이 6Mi로 제한되어 OOMKilled 반복 발생",
+            "internal_summary": "Chaos Mesh가 nginx에 64MB 메모리 부하를 주기적으로 걸고 limit이 32Mi로 제한되어 OOMKilled 반복 발생",
             "fault": {
                 "type": "oom_killed",
                 "target": {"kind": "Deployment", "name": "nginx", "namespace": "{{namespace}}"},
-                "parameters": {"memory_limit": "6Mi"},
+                "parameters": {},
             },
             "expected_solution": {
                 "summary": "nginx Deployment 메모리 limit을 128Mi 이상으로 상향한다",
@@ -497,7 +497,7 @@ _MOCK_FIXTURES: dict[str, list[dict]] = {
                 ],
             },
             "observability": {
-                "symptoms": ["Pod restart count 증가", "describe에서 OOMKilled 확인", "메모리 limit 6Mi"],
+                "symptoms": ["Pod restart count 증가", "describe에서 OOMKilled 확인", "메모리 limit 32Mi"],
                 "suggested_queries": [
                     'kube_pod_container_resource_limits{namespace="{{namespace}}",container="nginx",resource="memory"}'
                 ],
@@ -871,7 +871,7 @@ _MOCK_FIXTURES_BY_ENVIRONMENT: dict[str, dict[str, list[dict]]] = {
 
 
 _ANSWER_LEAKAGE = re.compile(
-    r"원인은|정답|내부 요약|주입 방법|exit\s+1|wrongtag|6Mi|"
+    r"원인은|정답|내부 요약|주입 방법|exit\s+1|wrongtag|6Mi|32Mi|"
     r"kubectl\s+(?:patch|edit|set|apply|delete)|"
     r"docker\s+(?:network\s+connect|start|restart|update)|kill\s+-",
     re.IGNORECASE,
