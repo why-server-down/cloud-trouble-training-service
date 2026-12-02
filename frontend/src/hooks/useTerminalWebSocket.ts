@@ -5,11 +5,23 @@ import { EnvironmentId } from '../types/training'
 import { getTerminalPrompt } from '../utils/terminal'
 
 interface WebSocketMessage {
-  type: 'output' | 'error' | 'confirm'
+  type: 'output' | 'error' | 'confirm' | 'completion'
   data?: string
   message?: string
   command?: string
+  request_id?: number
+  start?: number
+  candidates?: string[]
 }
+
+/** Tab 자동완성 응답. `line.slice(start)` 를 후보 중 하나로 바꾼다. */
+export interface CompletionResponse {
+  start: number
+  candidates: string[]
+}
+
+/** 서버가 이 시간 안에 답하지 않으면 후보 없이 끝낸다. 서버 쪽 상한(3초)보다 조금 길게 둔다. */
+const COMPLETION_TIMEOUT_MS = 3500
 
 interface UseTerminalWebSocketProps {
   /** 프롬프트에 쓰이고, 바뀌면 기존 연결을 닫고 다시 연결한다. */
@@ -64,6 +76,8 @@ export const useTerminalWebSocket = ({ environment, sessionId, token, terminal, 
   const initialMessageReceivedRef = useRef(false)
   const confirmHandlerRef = useRef(onConfirmRequired)
   const completeHandlerRef = useRef(onCommandComplete)
+  const completionSeqRef = useRef(0)
+  const pendingCompletionsRef = useRef(new Map<number, (response: CompletionResponse | null) => void>())
   const [connectionStatus, setConnectionStatus] = useState<TerminalConnectionStatus>('disconnected')
   const [error, setError] = useState<string | null>(null)
   const [reconnectKey, setReconnectKey] = useState(0)
@@ -127,6 +141,18 @@ export const useTerminalWebSocket = ({ environment, sessionId, token, terminal, 
           completeHandlerRef.current?.()
         }
         if (message.type === 'confirm' && message.command) confirmHandlerRef.current?.(message.command)
+        if (message.type === 'completion' && typeof message.request_id === 'number') {
+          const pending = pendingCompletionsRef.current.get(message.request_id)
+          if (pending) {
+            pendingCompletionsRef.current.delete(message.request_id)
+            pending({
+              start: typeof message.start === 'number' ? message.start : 0,
+              candidates: Array.isArray(message.candidates)
+                ? message.candidates.filter((item): item is string => typeof item === 'string')
+                : [],
+            })
+          }
+        }
       } catch (parseError) {
         console.error('WebSocket 메시지 파싱 실패:', parseError)
       }
@@ -162,8 +188,12 @@ export const useTerminalWebSocket = ({ environment, sessionId, token, terminal, 
     }
 
     wsRef.current = ws
+    const pendingCompletions = pendingCompletionsRef.current
     return () => {
       intentionallyClosed = true
+      // 끊긴 연결로 보낸 완성 요청은 답이 오지 않는다. 기다리는 쪽을 빈 후보로 풀어 준다.
+      pendingCompletions.forEach((resolve) => resolve(null))
+      pendingCompletions.clear()
       if (reconnectTimerRef.current !== null) window.clearTimeout(reconnectTimerRef.current)
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) ws.close()
     }
@@ -178,5 +208,27 @@ export const useTerminalWebSocket = ({ environment, sessionId, token, terminal, 
     return true
   }, [])
 
-  return { isConnected: connectionStatus === 'connected', connectionStatus, error, sendCommand }
+  /**
+   * Tab 자동완성 요청. 연결이 없거나 시간 안에 답이 없으면 null 이다 — 호출부는
+   * 그때 로컬 명령 목록으로 대신한다. 네임스페이스는 보내지 않는다(서버가 세션에서 정한다).
+   */
+  const requestCompletion = useCallback((line: string): Promise<CompletionResponse | null> => {
+    const ws = wsRef.current
+    if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.resolve(null)
+    completionSeqRef.current += 1
+    const requestId = completionSeqRef.current
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        pendingCompletionsRef.current.delete(requestId)
+        resolve(null)
+      }, COMPLETION_TIMEOUT_MS)
+      pendingCompletionsRef.current.set(requestId, (response) => {
+        window.clearTimeout(timer)
+        resolve(response)
+      })
+      ws.send(JSON.stringify({ type: 'complete', line, request_id: requestId }))
+    })
+  }, [])
+
+  return { isConnected: connectionStatus === 'connected', connectionStatus, error, sendCommand, requestCompletion }
 }

@@ -17,6 +17,7 @@ import {
   moveHome,
   moveLeft,
   moveRight,
+  planCompletion,
   replaceLine,
 } from '../../utils/lineEditor'
 import { EnvironmentId } from '../../types/training'
@@ -70,6 +71,9 @@ const TERMINAL_FALLBACK_FONT = '"SF Mono", Menlo, Consolas, "IBM Plex Sans KR", 
 // D2Coding 은 영문 폭이 0.5em 이라 같은 크기에서 Plex Mono 보다 좁다. 한 단계 키워 읽기 폭을 맞춘다.
 const TERMINAL_FONT_SIZE = 14
 
+/** Tab 후보 목록을 한 번에 보여 주는 최대 개수. 넘치면 "… N개 더" 로 줄인다. */
+const MAX_LISTED_COMPLETIONS = 30
+
 const CONNECTION_LABEL = {
   connected: '연결됨',
   connecting: '연결 중',
@@ -122,7 +126,7 @@ const Terminal: React.FC<TerminalProps> = ({ environment, sessionId, token, name
     historyIndexRef.current = commandHistoryRef.current.length
   }, [environment, sessionId])
 
-  const { isConnected, connectionStatus, error, sendCommand } = useTerminalWebSocket({
+  const { isConnected, connectionStatus, error, sendCommand, requestCompletion } = useTerminalWebSocket({
     environment,
     sessionId: sessionId || '',
     token: token || '',
@@ -216,6 +220,8 @@ const Terminal: React.FC<TerminalProps> = ({ environment, sessionId, token, name
     }
 
     const lineState = () => ({ line: currentLineRef.current, cursor: cursorRef.current })
+    /** Tab 응답을 기다리는 중. 연타해도 요청을 겹쳐 보내지 않는다. */
+    let completionPending = false
     /** 편집 결과를 입력줄 상태에 반영하고 화면에 그린다. */
     const commit = (result: EditResult) => {
       currentLineRef.current = result.line
@@ -448,13 +454,26 @@ const Terminal: React.FC<TerminalProps> = ({ environment, sessionId, token, name
       } else if (code === 9) {
         // 자동완성은 줄 끝에서, 무언가 입력했을 때만. 빈 줄에서 목록 전체를 쏟아내지 않는다.
         const line = currentLineRef.current
-        if (!line.trim() || cursorRef.current !== line.length) return
-        const matches = terminalMeta.completions.filter((command) => command.startsWith(line))
-        if (matches.length === 1) {
-          commit(insertText(lineState(), matches[0].slice(line.length)))
-        } else if (matches.length > 1) {
-          terminal.write(`\r\n  ${matches.join('\r\n  ')}\r\n${getPrompt()}${line}`)
-        }
+        if (!line.trim() || cursorRef.current !== line.length || completionPending) return
+        completionPending = true
+        void requestCompletion(line).then((response) => {
+          completionPending = false
+          // 응답을 기다리는 사이 입력이 바뀌었거나 터미널이 닫혔으면 버린다.
+          if (disposed || search.active || currentLineRef.current !== line) return
+          const plan = response
+            ? planCompletion(line, response.start, response.candidates)
+            // 서버에 닿지 못하면 예전처럼 줄 전체를 로컬 명령 목록과 맞춘다.
+            : planCompletion(line, 0, terminalMeta.completions)
+          if (plan.kind === 'insert') {
+            commit(insertText(lineState(), plan.text))
+          } else if (plan.kind === 'list' && !isExecutingRef.current) {
+            // 실행 중이면 곧 출력과 새 프롬프트가 끼어들어 목록이 섞인다. 그때는 목록을 생략한다.
+            const shown = plan.candidates.slice(0, MAX_LISTED_COMPLETIONS)
+            const more = plan.candidates.length - shown.length
+            const tail = more > 0 ? `\r\n  \x1b[2m… ${more}개 더\x1b[0m` : ''
+            terminal.write(`\r\n  ${shown.join('\r\n  ')}${tail}\r\n${getPrompt()}${line}`)
+          }
+        })
       } else if (code >= 32 && !data.startsWith('\x1b')) {
         commit(insertText(lineState(), data))
       }
@@ -469,7 +488,7 @@ const Terminal: React.FC<TerminalProps> = ({ environment, sessionId, token, name
       terminal.dispose()
       setTerminalReady(false)
     }
-  }, [environment, getPrompt, sendCommand, sessionId, terminalMeta, token])
+  }, [environment, getPrompt, requestCompletion, sendCommand, sessionId, terminalMeta, token])
 
   useEffect(() => {
     if (error) xtermRef.current?.write(`\r\n\x1b[33m${error}\x1b[0m\r\n${getPrompt()}`)

@@ -80,6 +80,8 @@ interface MissionListProps {
    * attemptId 를 함께 주므로 같은 완료 이벤트가 두 번 반영되지 않는다.
    */
   onAttemptCompleted?: (attemptId: string) => void
+  /** 값이 바뀌면 미션 목록과 활성 시도를 서버에서 다시 읽는다 (어드민 조작 직후). */
+  refreshKey?: number
 }
 
 interface Confirmation {
@@ -142,6 +144,7 @@ const MissionList: React.FC<MissionListProps> = ({
   openEnvironmentLabels = [],
   onActiveAttemptChange,
   onAttemptCompleted,
+  refreshKey = 0,
 }) => {
   const [missions, setMissions] = useState<MissionResponse[]>([])
   const [activeMissionId, setActiveMissionId] = useState<string | null>(null)
@@ -372,7 +375,8 @@ const MissionList: React.FC<MissionListProps> = ({
     const controller = new AbortController()
     void fetchMissions(controller.signal)
     return () => controller.abort()
-  }, [fetchMissions])
+    // refreshKey: 어드민이 바깥에서 시도를 끝내거나 진행도를 지웠을 때 다시 읽는다.
+  }, [fetchMissions, refreshKey])
 
   useEffect(() => {
     if (!hasTutor) {

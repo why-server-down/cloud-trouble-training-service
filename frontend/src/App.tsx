@@ -4,6 +4,7 @@ import MissionList from './components/Mission/MissionList'
 import OnboardingTour, { TourStep } from './components/Onboarding/OnboardingTour'
 import ProgressSummary from './components/Profile/ProgressSummary'
 import ProfileDetails from './components/Profile/ProfileDetails'
+import AdminPanel from './components/Admin/AdminPanel'
 import Sheet from './components/Feedback/Sheet'
 import ConfirmModal from './components/Feedback/ConfirmModal'
 import EnvironmentRoadmap from './components/Environment/EnvironmentRoadmap'
@@ -180,6 +181,10 @@ function App() {
   const [environmentsError, setEnvironmentsError] = useState<string | null>(null)
   const [activeEnvironment, setActiveEnvironment] = useState<EnvironmentId | null>(null)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
+  /** 어드민 시트 (시연용). profile.is_admin 일 때만 버튼이 보인다. */
+  const [isAdminOpen, setIsAdminOpen] = useState(false)
+  /** 어드민이 시도를 끝내거나 진행도를 지운 뒤 미션 화면을 다시 읽게 한다. */
+  const [missionRefreshKey, setMissionRefreshKey] = useState(0)
   /** 학습 현황 요약의 '프로필에서 자세히'로 열면 시트를 학습 현황 위치에서 연다. */
   const [isProfileAtProgress, setIsProfileAtProgress] = useState(false)
   const profileProgressRef = useRef<HTMLHeadingElement>(null)
@@ -335,6 +340,7 @@ function App() {
     setActiveEnvironment(null)
     setActiveTab('missions')
     setIsProfileOpen(false)
+    setIsAdminOpen(false)
     setIsAccountScopeResolved(false)
     setEnvironmentScope(null)
     localStorage.removeItem('token')
@@ -701,6 +707,11 @@ function App() {
               <span className="namespace-badge-value">{namespace}</span>
             </span>
           )}
+          {profile?.is_admin && (
+            <button className="ui-button small admin-open-button" type="button" onClick={() => setIsAdminOpen(true)}>
+              어드민
+            </button>
+          )}
           <button className="ui-button plain small tour-replay-button" type="button" onClick={replayIntroTour}>
             둘러보기
           </button>
@@ -909,6 +920,7 @@ function App() {
                         .map((item) => getEnvironmentMeta(item.id).label)}
                       onActiveAttemptChange={handleActiveAttemptChange}
                       onAttemptCompleted={handleAttemptCompleted}
+                      refreshKey={missionRefreshKey}
                     />
                     {activeAttempt && (
                       <section className="briefing-guide" aria-label="조사 순서">
@@ -1081,6 +1093,22 @@ function App() {
             loading={isProfileLoading}
             onClose={() => setIsProfileOpen(false)}
             onRefresh={() => void loadProfile()}
+          />
+        </Sheet>
+      )}
+      {isAdminOpen && profile?.is_admin && token && (
+        <Sheet variant="side" labelledBy="admin-sheet-title" onClose={() => setIsAdminOpen(false)}>
+          <AdminPanel
+            token={token}
+            currentUserId={profile.id}
+            onClose={() => setIsAdminOpen(false)}
+            onChanged={(targetIsSelf) => {
+              setDashboardRefreshKey((key) => key + 1)
+              if (targetIsSelf) {
+                setMissionRefreshKey((key) => key + 1)
+                void loadProfile()
+              }
+            }}
           />
         </Sheet>
       )}
