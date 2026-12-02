@@ -14,7 +14,7 @@ import asyncio
 import logging
 import os
 import sys
-from concurrent.futures import ThreadPoolExecutor
+import threading
 from pathlib import Path
 
 from app.core.config import settings
@@ -102,9 +102,29 @@ async def auto_ingest_if_empty() -> None:
         return
 
     # 적재는 튜터 품질을 높일 뿐 서버 기동 조건이 아니다. 임베딩 API 가 시간 초과(504)여도 서버는 뜬다.
-    loop = asyncio.get_event_loop()
+    # lifespan 이 기다리지 않고 백그라운드로 돌리므로 데몬 스레드를 쓴다. ThreadPoolExecutor
+    # 스레드는 인터프리터 종료 시 join 되어, 적재 도중(수 분) 서버를 내리면 종료가 그만큼 막혔다.
+    loop = asyncio.get_running_loop()
+    done: asyncio.Future = loop.create_future()
+
+    def _settle(setter, value) -> None:
+        if not done.done():
+            setter(value)
+
+    def _target() -> None:
+        try:
+            _run_ingestion()
+        except BaseException as exc:  # 스레드 밖으로 예외를 전달한다
+            result = (done.set_exception, exc)
+        else:
+            result = (done.set_result, None)
+        try:
+            loop.call_soon_threadsafe(_settle, *result)
+        except RuntimeError:
+            pass  # 적재가 끝나기 전에 이벤트 루프가 닫혔다(서버 종료)
+
+    threading.Thread(target=_target, name="qdrant-auto-ingest", daemon=True).start()
     try:
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            await loop.run_in_executor(executor, _run_ingestion)
+        await done
     except Exception:
         logger.exception("Qdrant auto-ingestion 실패, 문서 없이 계속한다")
