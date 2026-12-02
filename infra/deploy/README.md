@@ -81,6 +81,22 @@ kubectl -n chaos-mesh get pods   # 전부 Running 확인
 설치 후 `.env`에서 `CHAOS_BACKEND=chaos_mesh`로 바꾼다. 네임스페이스를 `chaos-mesh`가 아닌
 곳에 설치했다면 `.env`에 `CHAOS_MESH_NAMESPACE`도 지정한다.
 
+### 1-5. 샌드박스 이미지 미리 받기
+
+k3s는 Docker와 이미지 저장소가 따로라서, 처음 쓰는 이미지를 세션을 열 때 받는다. 실측으로
+`alpine/k8s:1.34.1`(343MB)은 약 54초, `nginx:1.29`(63MB)는 약 46초가 걸렸고, 그동안 첫 사용자는
+터미널이 뜨기를 기다린다. 한 번 받으면 재사용하므로 배포 직후 미리 받아 둔다.
+
+```bash
+sudo k3s crictl pull docker.io/alpine/k8s:1.34.1        # Kubernetes 환경 터미널(toolbox)
+sudo k3s crictl pull docker.io/nicolaka/netshoot:v0.13  # Linux 환경 터미널
+sudo k3s crictl pull docker.io/library/nginx:1.29       # Kubernetes 미션 대상 워크로드
+```
+
+이미지 이름은 backend 설정 기본값이다. `.env`에서 `SANDBOX_*_IMAGE`·`TRAINING_K8S_IMAGE`를 바꿨다면
+그 값으로 받는다. 세션이 느릴 때는 `kubectl get events -A --sort-by=.lastTimestamp | grep -i pull`로
+이미지 받는 시간이 원인인지 확인한다.
+
 ## 2. 서버 준비
 
 ```bash
@@ -121,19 +137,47 @@ backend(8000)·Postgres(5432)·Qdrant(6333/6334)는 호스트 포트를 열지 �
 `/api`, `/ws`는 frontend 컨테이너의 nginx가 backend로 넘기고, 상태 확인은 `curl localhost:3080/health`로 한다.
 `!override`·`!reset` 문법을 쓰므로 Docker Compose v2.24.4 이상이 필요하다(`docker compose version`).
 
-### 바인드 주소: 0.0.0.0 으로 열지 않는다
+### 바인드 주소: 리버스 프록시 위치에 맞춘다
 
 | 리버스 프록시 위치 | 설정 |
 |---|---|
-| 호스트에 직접 설치한 nginx (apt) | 기본값 그대로. `127.0.0.1:3080`에 닿는다 |
-| Docker 컨테이너로 띄운 nginx | 컨테이너 안의 `127.0.0.1`은 호스트가 아니다. 그 nginx 컨테이너를 이 compose 네트워크에 붙이고 `frontend:80`으로 넘기는 것이 가장 안전하다 |
+| 같은 서버에 직접 설치한 nginx (apt) | 기본값 그대로. `127.0.0.1:3080`에 닿는다 |
+| **다른 서버의 nginx** (현재 운영 구조) | `.env`에 `FRONTEND_BIND=<이 서버의 사설 IP>`. 아래 "다른 서버의 nginx" 참고 |
+| 같은 서버의 Docker 컨테이너 nginx | 컨테이너 안의 `127.0.0.1`은 호스트가 아니다. 그 nginx 컨테이너를 이 compose 네트워크에 붙이고 `frontend:80`으로 넘기는 것이 가장 안전하다 |
 
-`FRONTEND_BIND=0.0.0.0`도 동작은 하지만 권하지 않는다. **Docker가 게시한 포트는 iptables에서
-ufw보다 먼저 처리되므로 ufw로 막아도 3080이 인터넷에 그대로 열린다.** 그러면 TLS 없이 앱에 직접 접근할 수 있다.
+`FRONTEND_BIND=0.0.0.0`은 권하지 않는다. **Docker가 게시한 포트는 iptables에서 ufw보다 먼저
+처리되므로 ufw로 막아도 3080이 모든 인터페이스에 그대로 열린다.** 공인 IP가 붙은 서버라면 TLS 없이
+앱에 직접 접근할 수 있다.
+
+### 다른 서버의 nginx
+
+프록시가 다른 서버에 있으면 `127.0.0.1`에는 닿지 않는다. 이 상태에서는 앱이 정상이어도 프록시가 502를 낸다.
+nginx 서버가 닿는 **이 서버의 사설 IP**에만 연다.
+
+```bash
+# 이 서버: nginx 서버와 같은 내부망 쪽 IP 확인 후 .env 에 지정
+ip -4 -br addr
+echo 'FRONTEND_BIND=192.168.0.20' >> .env            # 예시 IP
+docker compose -f docker-compose.yml -f infra/deploy/docker-compose.prod.yml up -d frontend
+docker compose -f docker-compose.yml -f infra/deploy/docker-compose.prod.yml ps frontend   # 192.168.0.20:3080->80
+
+# nginx 서버: 연결 확인 → 아래 nginx 예시의 proxy_pass 를 http://192.168.0.20:3080 으로
+curl -sS http://192.168.0.20:3080/health             # {"status":"ok"}
+```
+
+이렇게 열면 같은 내부망의 다른 기기도 3080에 닿는다(ufw로는 막히지 않는다). nginx 서버로만 좁히려면
+Docker 전용 체인(`DOCKER-USER`)에 규칙을 넣는다. 재부팅하면 사라지므로 유지하려면 `iptables-persistent`
+등으로 저장한다. 적용 후 nginx 서버에서는 닿고 다른 기기에서는 막히는지 확인한다.
+
+```bash
+sudo iptables -I DOCKER-USER -p tcp -m conntrack --ctorigdstport 3080 --ctdir ORIGINAL ! -s <NGINX_IP> -j DROP
+```
 
 ### nginx 예시
 
-`/etc/nginx/sites-available/afterfail` (WebSocket 업그레이드 헤더가 없으면 터미널이 연결되지 않는다):
+`/etc/nginx/sites-available/afterfail` (WebSocket 업그레이드 헤더가 없으면 터미널이 연결되지 않는다).
+다른 서버의 nginx라면 `proxy_pass`를 `http://<FRONTEND_BIND>:3080`으로 바꾼다. 기존 사이트 설정을
+복사해 쓸 때도 WebSocket 헤더와 timeout 줄이 빠지지 않았는지 확인한다.
 
 ```nginx
 map $http_upgrade $connection_upgrade {
