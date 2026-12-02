@@ -1071,6 +1071,22 @@ BE-25 에서 `k8s_setup` 만 고치고 주입기를 빼먹어, 미션을 한 바
 
 **남은 것**: 3명 동시 사용자 x 3환경 자원 사용량 측정(BE-27 마지막 항목).
 
+### AI fault 실클러스터 매트릭스 (2026-12-02)
+
+하니스는 `tests/integration/test_ai_fault_matrix.py`, 보고서는 `backend/reports/ai_fault_matrix.json`.
+고정 미션 매트릭스(위)는 10개만 돈다. AI 모드의 Kubernetes fault type 16종(compound 포함)을
+`ScenarioService` 와 같은 경로(ChaosPlanCompiler → `FAULT_TYPE_TO_CHAOS_TYPE` → inject)로 주입하고,
+검증도 같은 순서(`k8s_check_by_fault_type` → `fault_invariants_hold`)로 본다.
+
+**복구 명령은 튜터 3단계 준비 답변의 명령을 그대로 쓴다.** 사용자가 받는 정답이 실제로 고치는지,
+toolbox 명령 정책·RBAC 을 통과하는지가 함께 확인된다. 상태는 2초 간격 3회 연속 같아야 인정한다
+(부하 사이의 순간이나 주입 직후 상태를 잡지 않기 위해). `oom_killed` 는 Chaos Mesh Schedule 이 있고
+nginx 가 실제로 OOMKilled 된 기록까지 확인한다 — 검증기는 limit 만으로 미해결을 판정하므로 그것만으로는
+Chaos Mesh 가 동작했는지 알 수 없다.
+
+실측 (Docker Desktop k8s v1.34.3, Chaos Mesh 2.8.9): **16/16 통과, 4분 30초.**
+감지는 대부분 4초(3회 연속 판정), `liveness_probe_failure` 만 36초(probe 실패가 누적돼야 Ready 를 잃는다).
+
 ### 배포 보안 (BE-25)
 
 매니페스트는 `infra/k8s/`(비어 있었다). 검증 결과와 근거는 `infra/k8s/README.md` 에
