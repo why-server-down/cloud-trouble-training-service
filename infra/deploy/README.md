@@ -111,7 +111,8 @@ openssl rand -hex 24   # POSTGRES_PASSWORD
 ## 3. 기동
 
 ```bash
-docker compose -f docker-compose.yml -f infra/deploy/docker-compose.prod.yml up -d --build
+# 관측 대시보드(Grafana)까지 쓰려면 --profile monitoring 을 붙인다(5절)
+docker compose -f docker-compose.yml -f infra/deploy/docker-compose.prod.yml --profile monitoring up -d --build
 ```
 
 - 필수 값이 비어 있으면 compose가 기동 전에 실패하며 어떤 키인지 알려 준다.
@@ -202,8 +203,32 @@ server {
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
     }
+
+    # ── 관측 대시보드 (5절, --profile monitoring 일 때) ──
+    # Grafana 는 /grafana/ 하위 경로로 서비스하므로 경로를 자르지 않고 넘긴다(URI 없는 proxy_pass).
+    location /grafana/ {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;          # Grafana Live
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # 브라우저는 Prometheus 의 즉시 쿼리 API 만 쓴다. 그 한 경로의 GET 만 열고 나머지는 막는다.
+    location = /prometheus/api/v1/query {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:9090/api/v1/query;
+        proxy_set_header Host $host;
+    }
+    location /prometheus/ {
+        return 404;
+    }
 }
 ```
+
+다른 서버의 nginx라면 위 세 `proxy_pass`의 `127.0.0.1`을 모두 `FRONTEND_BIND` 값으로 바꾼다.
 
 ```bash
 sudo ln -s /etc/nginx/sites-available/afterfail /etc/nginx/sites-enabled/
@@ -215,10 +240,54 @@ sudo certbot --nginx -d afterfail.nangman.cloud   # TLS 발급 + 443 server 블�
 DNS A 레코드가 서버를 가리키고 80/443이 열려 있어야 인증서가 발급된다.
 
 > 앱 안쪽 frontend 컨테이너의 nginx(`frontend/nginx.conf`)는 `/ws/`에 `proxy_read_timeout`이 없어
-> 기본 60초가 적용된다. 바깥 nginx를 늘려도 터미널을 60초 넘게 입력 없이 두면 끊길 수 있다(프론트 담당 확인 필요).
+> 기본 60초다. 다만 backend(uvicorn 0.27 + websockets)가 20초마다 WebSocket ping을 보내므로
+> (`ws_ping_interval` 기본 20초) 입력이 없어도 60초 timeout에 걸리지 않는다.
+
+## 5. 관측 대시보드 (Grafana)
+
+미션 화면의 관측 패널은 **브라우저가** Grafana를 iframe으로 띄우고 Prometheus에 준비 상태를 직접 쿼리한다.
+그래서 둘 다 브라우저가 닿는 공개 주소가 있어야 하고, 같은 도메인의 하위 경로로 연다.
+
+| 경로 | 대상 | 공개 범위 |
+|---|---|---|
+| `/grafana/` | Grafana (`GRAFANA_PORT`, 기본 3001) | 익명 Viewer. admin은 `GF_SECURITY_ADMIN_PASSWORD`로만 로그인 |
+| `/prometheus/api/v1/query` | Prometheus (`PROMETHEUS_PORT`, 기본 9090) | 이 경로의 GET만. 나머지 Prometheus API·UI는 nginx가 404 |
+
+`.env`에 아래를 넣고 frontend를 다시 빌드한다(빌드 시점에 박히는 값이다).
+
+```env
+VITE_GRAFANA_BASE_URL=https://afterfail.nangman.cloud/grafana
+VITE_PROMETHEUS_BASE_URL=https://afterfail.nangman.cloud/prometheus
+GF_SECURITY_ADMIN_PASSWORD=<openssl rand -hex 16>
+```
+
+```bash
+docker compose -f docker-compose.yml -f infra/deploy/docker-compose.prod.yml --profile monitoring up -d --build
+```
+
+그다음 4절 nginx 예시의 `/grafana/`, `/prometheus/` location을 리버스 프록시에 추가한다.
+
+배포 override가 바꾸는 것:
+
+- Grafana: `/grafana/` 하위 경로로 서비스(`GF_SERVER_ROOT_URL`, `serve_from_sub_path`), secure 쿠키
+- Prometheus: 배포용 `infra/deploy/monitoring/prometheus.yml`을 쓴다. 로컬 설정은 노드 이름을
+  `desktop-control-plane`으로 하드코딩해 k3s에서 CPU·메모리·probe 지표가 비는데, 배포용은
+  kube-api-proxy로 노드를 발견해 이름을 채운다. 쿼리 상한(`--query.timeout=10s`)도 둔다
+- Grafana·Prometheus만 `FRONTEND_BIND`에 열고 Loki(3100)·Alertmanager(9093)는 닫는다
+
+확인:
+
+```bash
+curl -s http://<FRONTEND_BIND>:3001/grafana/api/health                     # "database": "ok"
+curl -s http://<FRONTEND_BIND>:9090/api/v1/targets | grep -o '"health":"[a-z]*"' | sort | uniq -c
+# kubernetes-cadvisor / kubernetes-kubelet-probes / kube-state-metrics / backend 가 up 이어야 한다
+```
+
+- 모니터링 스택은 메모리를 추가로 쓴다(Prometheus·Grafana·Loki 등). 서버 여유를 확인한다.
+- 익명 Viewer는 모든 사용자 네임스페이스의 지표를 볼 수 있다. 대시보드 URL을 아는 사람은 누구나 볼 수 있다는 뜻이다.
 
 ## 주의
 
 - `POSTGRES_PASSWORD`는 볼륨이 **처음 생성될 때만** 적용된다. 이미 기본 compose로 띄운
   볼륨(`postgres` 비밀번호)이 있으면 `ALTER USER postgres PASSWORD '...'`로 바꾸거나 볼륨을 새로 만든다.
-- 모니터링 profile(Grafana)은 공개 경로를 따로 설계하지 않았다. 쓰려면 SSH 터널로 접근한다.
+- 모니터링 profile 없이 띄우면 관측 패널이 비어 보인다. 대시보드가 필요 없으면 그대로 두어도 앱은 동작한다.
