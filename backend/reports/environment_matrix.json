@@ -1,6 +1,6 @@
 {
   "summary": {
-    "generated_at": "2026-12-02T22:56:17+0900",
+    "generated_at": "2026-12-03T00:15:19+0900",
     "cluster": "docker-desktop",
     "runs": 20,
     "by_environment": {
@@ -10,88 +10,88 @@
     },
     "target_validation_ms": 300,
     "validation_ms": {
-      "count": 46,
-      "min": 1.5,
-      "median": 30.3,
-      "p95": 88.3,
-      "max": 100.6
+      "count": 47,
+      "min": 2.5,
+      "median": 30.2,
+      "p95": 99.7,
+      "max": 102.1
     },
     "inject_ms": {
       "count": 20,
-      "min": 13.1,
-      "median": 416.7,
-      "p95": 1897.6,
-      "max": 1914.8
+      "min": 22.7,
+      "median": 455.9,
+      "p95": 2144.3,
+      "max": 2591.7
     },
     "recover_ms": {
       "count": 20,
-      "min": 25.5,
-      "median": 107.6,
-      "p95": 165.4,
-      "max": 227.4
+      "min": 22.0,
+      "median": 98.1,
+      "p95": 229.1,
+      "max": 236.3
     },
     "revert_ms": {
       "count": 20,
-      "min": 7.6,
-      "median": 43.7,
-      "p95": 70.1,
-      "max": 102.8
+      "min": 9.1,
+      "median": 49.0,
+      "p95": 103.6,
+      "max": 108.5
     },
     "detect_ms": {
       "count": 20,
-      "min": 4.8,
-      "median": 43.3,
-      "p95": 98.0,
-      "max": 100.6
+      "min": 8.5,
+      "median": 44.3,
+      "p95": 100.4,
+      "max": 102.1
     },
     "resolve_ms": {
       "count": 20,
-      "min": 1.5,
-      "median": 50.2,
-      "p95": 2028.9,
-      "max": 2029.1
+      "min": 2.5,
+      "median": 52.2,
+      "p95": 2038.6,
+      "max": 4071.3
     },
     "sandbox_provision_ms": {
-      "kubernetes": 8185.1,
-      "docker": 21324.0,
-      "linux": 7150.9
+      "kubernetes": 1126.3,
+      "docker": 18340.7,
+      "linux": 1118.0
     },
     "websocket_overhead": [
       {
         "environment": "kubernetes",
-        "total_ms": 155.6,
-        "command_ms": 146.7,
-        "server_overhead_ms": 8.9
+        "total_ms": 166.7,
+        "command_ms": 154.9,
+        "server_overhead_ms": 11.8
       },
       {
         "environment": "kubernetes",
-        "total_ms": 178.5,
-        "command_ms": 178.4,
-        "server_overhead_ms": 0.2
+        "total_ms": 97.8,
+        "command_ms": 97.6,
+        "server_overhead_ms": 0.3
       },
       {
         "environment": "kubernetes",
-        "total_ms": 150.7,
-        "command_ms": 150.6,
-        "server_overhead_ms": 0.1
-      },
-      {
-        "environment": "linux",
-        "total_ms": 50.5,
-        "command_ms": 50.2,
+        "total_ms": 112.4,
+        "command_ms": 112.1,
         "server_overhead_ms": 0.3
       },
       {
         "environment": "linux",
-        "total_ms": 45.9,
-        "command_ms": 45.7,
-        "server_overhead_ms": 0.2
+        "total_ms": 40.8,
+        "command_ms": 40.5,
+        "server_overhead_ms": 0.3
       },
       {
         "environment": "linux",
-        "total_ms": 20.9,
-        "command_ms": 20.8,
-        "server_overhead_ms": 0.1
+        "total_ms": 43.6,
+        "command_ms": 43.4,
+        "server_overhead_ms": 0.3
+      },
+      {
+        "environment": "linux",
+        "total_ms": 55.3,
+        "command_ms": 55.1,
+        "server_overhead_ms": 0.2
       }
     ]
   },
@@ -100,386 +100,387 @@
       "environment": "kubernetes",
       "attempt": 1,
       "chaos_type": "pod_failure",
-      "user_id": "3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "namespace": "user-3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "sandbox_id": "b62723cfdf81400f",
+      "user_id": "2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "namespace": "user-2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "sandbox_id": "384b4dec7c5e7fc7",
       "container": "toolbox",
       "user_recovery": "kubectl set image deployment/nginx nginx=nginx:1.29",
-      "inject_ms": 65.1,
-      "detect_ms": 7.9,
-      "recover_ms": 227.4,
-      "resolve_ms": 2029.1,
-      "revert_ms": 9.3,
+      "inject_ms": 31.3,
+      "detect_ms": 13.1,
+      "recover_ms": 224.5,
+      "resolve_ms": 4071.3,
+      "revert_ms": 15.8,
       "validation_samples_ms": [
-        7.9,
-        15.7,
-        12.2
+        13.1,
+        16.8,
+        30.2,
+        20.3
       ]
     },
     {
       "environment": "kubernetes",
       "attempt": 1,
       "chaos_type": "memory_stress",
-      "user_id": "3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "namespace": "user-3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "sandbox_id": "b62723cfdf81400f",
+      "user_id": "2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "namespace": "user-2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "sandbox_id": "384b4dec7c5e7fc7",
       "container": "toolbox",
       "user_recovery": "kubectl patch deployment/nginx -p '{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"nginx\",\"resources\":{\"limits\":{\"memory\":\"128Mi\"},\"requests\":{\"memory\":\"64Mi\"}}}]}}}}'",
-      "inject_ms": 54.6,
-      "detect_ms": 9.4,
-      "recover_ms": 134.3,
-      "resolve_ms": 2013.8,
-      "revert_ms": 21.7,
+      "inject_ms": 66.0,
+      "detect_ms": 11.3,
+      "recover_ms": 128.7,
+      "resolve_ms": 2015.0,
+      "revert_ms": 25.4,
       "validation_samples_ms": [
-        9.4,
-        4.1,
-        8.5
+        11.3,
+        4.6,
+        9.8
       ]
     },
     {
       "environment": "kubernetes",
       "attempt": 1,
       "chaos_type": "service_misconfig",
-      "user_id": "3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "namespace": "user-3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "sandbox_id": "b62723cfdf81400f",
+      "user_id": "2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "namespace": "user-2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "sandbox_id": "384b4dec7c5e7fc7",
       "container": "toolbox",
       "user_recovery": "kubectl patch service webapp-svc -p '{\"spec\":{\"selector\":{\"app\":\"webapp\"}}}'",
-      "inject_ms": 49.8,
-      "detect_ms": 10.3,
-      "recover_ms": 141.1,
-      "resolve_ms": 1.6,
-      "revert_ms": 9.0,
+      "inject_ms": 52.7,
+      "detect_ms": 10.0,
+      "recover_ms": 79.0,
+      "resolve_ms": 2.9,
+      "revert_ms": 9.1,
       "validation_samples_ms": [
-        10.3,
-        1.6
+        10.0,
+        2.9
       ]
     },
     {
       "environment": "kubernetes",
       "attempt": 1,
       "chaos_type": "network_latency",
-      "user_id": "3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "namespace": "user-3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "sandbox_id": "b62723cfdf81400f",
+      "user_id": "2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "namespace": "user-2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "sandbox_id": "384b4dec7c5e7fc7",
       "container": "toolbox",
       "user_recovery": "kubectl patch deployment/nginx -p '{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"nginx\",\"readinessProbe\":null}]}}}}'",
-      "inject_ms": 17.9,
-      "detect_ms": 6.5,
-      "recover_ms": 165.4,
-      "resolve_ms": 2028.9,
-      "revert_ms": 18.9,
+      "inject_ms": 22.7,
+      "detect_ms": 9.8,
+      "recover_ms": 236.3,
+      "resolve_ms": 2029.6,
+      "revert_ms": 18.2,
       "validation_samples_ms": [
-        6.5,
-        3.3,
-        24.4
+        9.8,
+        4.4,
+        23.4
       ]
     },
     {
       "environment": "docker",
       "attempt": 1,
       "chaos_type": "docker_container_stopped",
-      "user_id": "479cd493-8a11-4c2f-9208-b791076744f9",
-      "namespace": "user-479cd493-8a11-4c2f-9208-b791076744f9",
-      "sandbox_id": "3edb08fe8bc32718",
+      "user_id": "0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "namespace": "user-0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "sandbox_id": "c26de156a8484645",
       "container": "dind",
       "user_recovery": "docker start training-app",
-      "inject_ms": 553.8,
-      "detect_ms": 51.1,
-      "recover_ms": 164.8,
-      "resolve_ms": 52.6,
-      "revert_ms": 52.0,
+      "inject_ms": 579.3,
+      "detect_ms": 52.4,
+      "recover_ms": 159.1,
+      "resolve_ms": 59.2,
+      "revert_ms": 49.6,
       "validation_samples_ms": [
-        51.1,
-        52.6
+        52.4,
+        59.2
       ]
     },
     {
       "environment": "docker",
       "attempt": 1,
       "chaos_type": "docker_network_disconnect",
-      "user_id": "479cd493-8a11-4c2f-9208-b791076744f9",
-      "namespace": "user-479cd493-8a11-4c2f-9208-b791076744f9",
-      "sandbox_id": "3edb08fe8bc32718",
+      "user_id": "0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "namespace": "user-0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "sandbox_id": "c26de156a8484645",
       "container": "dind",
       "user_recovery": "docker network connect training-net training-app",
-      "inject_ms": 442.2,
-      "detect_ms": 42.2,
-      "recover_ms": 51.7,
-      "resolve_ms": 49.8,
-      "revert_ms": 49.1,
+      "inject_ms": 475.9,
+      "detect_ms": 46.1,
+      "recover_ms": 83.2,
+      "resolve_ms": 46.0,
+      "revert_ms": 57.3,
       "validation_samples_ms": [
-        42.2,
-        49.8
+        46.1,
+        46.0
       ]
     },
     {
       "environment": "docker",
       "attempt": 1,
       "chaos_type": "docker_cpu_throttle",
-      "user_id": "479cd493-8a11-4c2f-9208-b791076744f9",
-      "namespace": "user-479cd493-8a11-4c2f-9208-b791076744f9",
-      "sandbox_id": "3edb08fe8bc32718",
+      "user_id": "0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "namespace": "user-0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "sandbox_id": "c26de156a8484645",
       "container": "dind",
       "user_recovery": "docker update --cpus 1 training-app",
-      "inject_ms": 409.9,
-      "detect_ms": 46.6,
-      "recover_ms": 56.4,
-      "resolve_ms": 47.0,
-      "revert_ms": 62.9,
+      "inject_ms": 436.0,
+      "detect_ms": 43.4,
+      "recover_ms": 50.7,
+      "resolve_ms": 47.3,
+      "revert_ms": 57.5,
       "validation_samples_ms": [
-        46.6,
-        47.0
+        43.4,
+        47.3
       ]
     },
     {
       "environment": "linux",
       "attempt": 1,
       "chaos_type": "linux_disk_pressure",
-      "user_id": "23950bce-c614-400d-a18c-a286f6aa419d",
-      "namespace": "user-23950bce-c614-400d-a18c-a286f6aa419d",
-      "sandbox_id": "45705252fd3008dd",
+      "user_id": "f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "namespace": "user-f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "sandbox_id": "255ff49a8613eabd",
       "container": "shell",
       "user_recovery": "rm /tmp/afterfail/afterfail-fill.dat",
-      "inject_ms": 1422.7,
-      "detect_ms": 51.6,
-      "recover_ms": 36.4,
-      "resolve_ms": 20.7,
-      "revert_ms": 36.5,
+      "inject_ms": 2591.7,
+      "detect_ms": 72.6,
+      "recover_ms": 44.0,
+      "resolve_ms": 58.7,
+      "revert_ms": 81.9,
       "validation_samples_ms": [
-        51.6,
-        20.7
+        72.6,
+        58.7
       ]
     },
     {
       "environment": "linux",
       "attempt": 1,
       "chaos_type": "linux_cpu_saturation",
-      "user_id": "23950bce-c614-400d-a18c-a286f6aa419d",
-      "namespace": "user-23950bce-c614-400d-a18c-a286f6aa419d",
-      "sandbox_id": "45705252fd3008dd",
+      "user_id": "f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "namespace": "user-f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "sandbox_id": "255ff49a8613eabd",
       "container": "shell",
       "user_recovery": "pkill -f afterfail-cpuburn",
-      "inject_ms": 1914.8,
-      "detect_ms": 100.6,
-      "recover_ms": 99.2,
-      "resolve_ms": 42.9,
-      "revert_ms": 41.3,
+      "inject_ms": 1585.8,
+      "detect_ms": 102.1,
+      "recover_ms": 96.7,
+      "resolve_ms": 46.4,
+      "revert_ms": 65.4,
       "validation_samples_ms": [
-        100.6,
-        42.9
+        102.1,
+        46.4
       ]
     },
     {
       "environment": "linux",
       "attempt": 1,
       "chaos_type": "linux_process_flood",
-      "user_id": "23950bce-c614-400d-a18c-a286f6aa419d",
-      "namespace": "user-23950bce-c614-400d-a18c-a286f6aa419d",
-      "sandbox_id": "45705252fd3008dd",
+      "user_id": "f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "namespace": "user-f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "sandbox_id": "255ff49a8613eabd",
       "container": "shell",
       "user_recovery": "pkill -f afterfail-worker",
-      "inject_ms": 1524.1,
-      "detect_ms": 88.3,
-      "recover_ms": 39.0,
-      "resolve_ms": 50.2,
-      "revert_ms": 70.1,
+      "inject_ms": 1599.2,
+      "detect_ms": 86.9,
+      "recover_ms": 55.7,
+      "resolve_ms": 42.4,
+      "revert_ms": 103.1,
       "validation_samples_ms": [
-        88.3,
-        50.2
+        86.9,
+        42.4
       ]
     },
     {
       "environment": "kubernetes",
       "attempt": 2,
       "chaos_type": "pod_failure",
-      "user_id": "3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "namespace": "user-3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "sandbox_id": "b62723cfdf81400f",
+      "user_id": "2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "namespace": "user-2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "sandbox_id": "384b4dec7c5e7fc7",
       "container": "toolbox",
       "user_recovery": "kubectl set image deployment/nginx nginx=nginx:1.29",
-      "inject_ms": 13.1,
-      "detect_ms": 5.3,
-      "recover_ms": 144.8,
-      "resolve_ms": 2025.5,
-      "revert_ms": 9.1,
+      "inject_ms": 22.9,
+      "detect_ms": 8.5,
+      "recover_ms": 122.7,
+      "resolve_ms": 2038.6,
+      "revert_ms": 13.4,
       "validation_samples_ms": [
-        5.3,
-        9.3,
-        15.0
+        8.5,
+        17.3,
+        19.0
       ]
     },
     {
       "environment": "kubernetes",
       "attempt": 2,
       "chaos_type": "memory_stress",
-      "user_id": "3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "namespace": "user-3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "sandbox_id": "b62723cfdf81400f",
+      "user_id": "2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "namespace": "user-2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "sandbox_id": "384b4dec7c5e7fc7",
       "container": "toolbox",
       "user_recovery": "kubectl patch deployment/nginx -p '{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"nginx\",\"resources\":{\"limits\":{\"memory\":\"128Mi\"},\"requests\":{\"memory\":\"64Mi\"}}}]}}}}'",
-      "inject_ms": 56.5,
-      "detect_ms": 6.2,
-      "recover_ms": 143.4,
-      "resolve_ms": 2011.7,
-      "revert_ms": 8.8,
+      "inject_ms": 58.1,
+      "detect_ms": 10.3,
+      "recover_ms": 62.3,
+      "resolve_ms": 2014.5,
+      "revert_ms": 17.8,
       "validation_samples_ms": [
-        6.2,
-        3.3,
-        7.1
+        10.3,
+        3.2,
+        9.1
       ]
     },
     {
       "environment": "kubernetes",
       "attempt": 2,
       "chaos_type": "service_misconfig",
-      "user_id": "3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "namespace": "user-3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "sandbox_id": "b62723cfdf81400f",
+      "user_id": "2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "namespace": "user-2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "sandbox_id": "384b4dec7c5e7fc7",
       "container": "toolbox",
       "user_recovery": "kubectl patch service webapp-svc -p '{\"spec\":{\"selector\":{\"app\":\"webapp\"}}}'",
-      "inject_ms": 25.9,
-      "detect_ms": 10.5,
-      "recover_ms": 132.6,
-      "resolve_ms": 1.5,
-      "revert_ms": 7.6,
+      "inject_ms": 39.8,
+      "detect_ms": 10.6,
+      "recover_ms": 102.1,
+      "resolve_ms": 2.5,
+      "revert_ms": 10.0,
       "validation_samples_ms": [
-        10.5,
-        1.5
+        10.6,
+        2.5
       ]
     },
     {
       "environment": "kubernetes",
       "attempt": 2,
       "chaos_type": "network_latency",
-      "user_id": "3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "namespace": "user-3b29cc50-4131-4536-83b8-c0f6e95b69ef",
-      "sandbox_id": "b62723cfdf81400f",
+      "user_id": "2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "namespace": "user-2f7633be-68af-4b1e-8b16-79e0d94a5b7f",
+      "sandbox_id": "384b4dec7c5e7fc7",
       "container": "toolbox",
       "user_recovery": "kubectl patch deployment/nginx -p '{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"nginx\",\"readinessProbe\":null}]}}}}'",
-      "inject_ms": 15.4,
-      "detect_ms": 4.8,
-      "recover_ms": 114.7,
-      "resolve_ms": 2023.8,
-      "revert_ms": 10.2,
+      "inject_ms": 25.9,
+      "detect_ms": 8.7,
+      "recover_ms": 149.6,
+      "resolve_ms": 2026.0,
+      "revert_ms": 18.0,
       "validation_samples_ms": [
-        4.8,
-        2.7,
-        19.9
+        8.7,
+        3.3,
+        20.3
       ]
     },
     {
       "environment": "docker",
       "attempt": 2,
       "chaos_type": "docker_container_stopped",
-      "user_id": "479cd493-8a11-4c2f-9208-b791076744f9",
-      "namespace": "user-479cd493-8a11-4c2f-9208-b791076744f9",
-      "sandbox_id": "3edb08fe8bc32718",
+      "user_id": "0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "namespace": "user-0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "sandbox_id": "c26de156a8484645",
       "container": "dind",
       "user_recovery": "docker start training-app",
-      "inject_ms": 488.5,
-      "detect_ms": 41.8,
-      "recover_ms": 144.8,
-      "resolve_ms": 50.1,
-      "revert_ms": 46.1,
+      "inject_ms": 518.1,
+      "detect_ms": 45.3,
+      "recover_ms": 149.5,
+      "resolve_ms": 45.8,
+      "revert_ms": 44.4,
       "validation_samples_ms": [
-        41.8,
-        50.1
+        45.3,
+        45.8
       ]
     },
     {
       "environment": "docker",
       "attempt": 2,
       "chaos_type": "docker_network_disconnect",
-      "user_id": "479cd493-8a11-4c2f-9208-b791076744f9",
-      "namespace": "user-479cd493-8a11-4c2f-9208-b791076744f9",
-      "sandbox_id": "3edb08fe8bc32718",
+      "user_id": "0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "namespace": "user-0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "sandbox_id": "c26de156a8484645",
       "container": "dind",
       "user_recovery": "docker network connect training-net training-app",
-      "inject_ms": 423.5,
-      "detect_ms": 44.4,
-      "recover_ms": 63.9,
-      "resolve_ms": 44.5,
-      "revert_ms": 54.9,
+      "inject_ms": 486.8,
+      "detect_ms": 42.5,
+      "recover_ms": 51.6,
+      "resolve_ms": 57.1,
+      "revert_ms": 50.2,
       "validation_samples_ms": [
-        44.4,
-        44.5
+        42.5,
+        57.1
       ]
     },
     {
       "environment": "docker",
       "attempt": 2,
       "chaos_type": "docker_cpu_throttle",
-      "user_id": "479cd493-8a11-4c2f-9208-b791076744f9",
-      "namespace": "user-479cd493-8a11-4c2f-9208-b791076744f9",
-      "sandbox_id": "3edb08fe8bc32718",
+      "user_id": "0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "namespace": "user-0611d1d4-6953-40cb-90ad-45b20038f2c4",
+      "sandbox_id": "c26de156a8484645",
       "container": "dind",
       "user_recovery": "docker update --cpus 1 training-app",
-      "inject_ms": 354.9,
-      "detect_ms": 47.9,
-      "recover_ms": 62.3,
-      "resolve_ms": 54.6,
-      "revert_ms": 52.5,
+      "inject_ms": 411.0,
+      "detect_ms": 48.2,
+      "recover_ms": 55.6,
+      "resolve_ms": 45.2,
+      "revert_ms": 48.4,
       "validation_samples_ms": [
-        47.9,
-        54.6
+        48.2,
+        45.2
       ]
     },
     {
       "environment": "linux",
       "attempt": 2,
       "chaos_type": "linux_disk_pressure",
-      "user_id": "23950bce-c614-400d-a18c-a286f6aa419d",
-      "namespace": "user-23950bce-c614-400d-a18c-a286f6aa419d",
-      "sandbox_id": "45705252fd3008dd",
+      "user_id": "f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "namespace": "user-f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "sandbox_id": "255ff49a8613eabd",
       "container": "shell",
       "user_recovery": "rm /tmp/afterfail/afterfail-fill.dat",
-      "inject_ms": 1436.6,
-      "detect_ms": 46.0,
-      "recover_ms": 45.0,
-      "resolve_ms": 36.3,
-      "revert_ms": 56.4,
+      "inject_ms": 863.8,
+      "detect_ms": 45.5,
+      "recover_ms": 22.0,
+      "resolve_ms": 20.7,
+      "revert_ms": 81.4,
       "validation_samples_ms": [
-        46.0,
-        36.3
+        45.5,
+        20.7
       ]
     },
     {
       "environment": "linux",
       "attempt": 2,
       "chaos_type": "linux_cpu_saturation",
-      "user_id": "23950bce-c614-400d-a18c-a286f6aa419d",
-      "namespace": "user-23950bce-c614-400d-a18c-a286f6aa419d",
-      "sandbox_id": "45705252fd3008dd",
+      "user_id": "f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "namespace": "user-f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "sandbox_id": "255ff49a8613eabd",
       "container": "shell",
       "user_recovery": "pkill -f afterfail-cpuburn",
-      "inject_ms": 1897.6,
-      "detect_ms": 98.0,
-      "recover_ms": 100.4,
-      "resolve_ms": 53.7,
-      "revert_ms": 102.8,
+      "inject_ms": 2144.3,
+      "detect_ms": 100.4,
+      "recover_ms": 99.5,
+      "resolve_ms": 44.3,
+      "revert_ms": 108.5,
       "validation_samples_ms": [
-        98.0,
-        53.7
+        100.4,
+        44.3
       ]
     },
     {
       "environment": "linux",
       "attempt": 2,
       "chaos_type": "linux_process_flood",
-      "user_id": "23950bce-c614-400d-a18c-a286f6aa419d",
-      "namespace": "user-23950bce-c614-400d-a18c-a286f6aa419d",
-      "sandbox_id": "45705252fd3008dd",
+      "user_id": "f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "namespace": "user-f9532f99-fe22-4da0-8bca-0a3a0b7cf734",
+      "sandbox_id": "255ff49a8613eabd",
       "container": "shell",
       "user_recovery": "pkill -f afterfail-worker",
-      "inject_ms": 1460.9,
-      "detect_ms": 64.5,
-      "recover_ms": 25.5,
-      "resolve_ms": 39.6,
-      "revert_ms": 62.1,
+      "inject_ms": 1644.1,
+      "detect_ms": 52.1,
+      "recover_ms": 229.1,
+      "resolve_ms": 99.7,
+      "revert_ms": 103.6,
       "validation_samples_ms": [
-        64.5,
-        39.6
+        52.1,
+        99.7
       ]
     }
   ]

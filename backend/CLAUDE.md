@@ -1093,6 +1093,21 @@ Chaos Mesh 가 동작했는지 알 수 없다.
 실측 (Docker Desktop k8s v1.34.3, Chaos Mesh 2.8.9): **16/16 통과, 4분 30초.**
 감지는 대부분 4초(3회 연속 판정), `liveness_probe_failure` 만 36초(probe 실패가 누적돼야 Ready 를 잃는다).
 
+### 실서버 API E2E (2026-12-03)
+
+도구는 `tests/integration/live_api_e2e.py`(pytest 미수집, 실행 방법은 파일 docstring), 보고서는
+`backend/reports/live_api_e2e.json`. 서버를 `CHAOS_BACKEND=chaos_mesh` · `VALIDATION_BACKEND=k8s` ·
+`AI_BACKEND=gemini` 로 띄우고 REST + WebSocket 터미널만으로 가입부터 끝까지 돈다.
+
+- 고정 미션 10개(K8s 4 · Docker 3 · Linux 3)를 잠금 순서대로, AI 시나리오를 3환경 x 4난이도(실제 Gemini 생성)
+- 매 장애마다 주입 직후 미해결을 먼저 확인하고, 튜터 3단계 답변의 복구 명령을 터미널로 친다
+- **결과 22/22.** 첫 실행은 16/22 였다 — docker/linux AI 시나리오가 정답을 쳐도 완료되지 않았다(#187)
+
+**튜터 LLM 지연 (외부 요인, 코드 결함 아님).** 13회 중 실제 LLM 응답 4회, 나머지는 `provider_timeout`
+fallback 이었다. Gemini 무료 티어 직접 호출이 5~34초로 흔들렸고 `429 quota exceeded` 도 섞였다.
+튜터 타임아웃(`OPENAI_TIMEOUT` 10초)을 넘기면 안내 문구로 넘어가는 설계대로 동작했다.
+시연에서 LLM 응답이 필요하면 유료 티어 키를 쓰거나 타임아웃을 늘린다(체감 대기와 맞바꾼다).
+
 ### 배포 보안 (BE-25)
 
 매니페스트는 `infra/k8s/`(비어 있었다). 검증 결과와 근거는 `infra/k8s/README.md` 에
