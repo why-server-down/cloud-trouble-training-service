@@ -21,9 +21,9 @@ const missionCopy: Record<string, MissionCopy> = {
   },
   memory_stress: {
     name: '메모리 부족',
-    description: '새로 배포한 Pod가 메모리 한도를 넘어 계속 종료됩니다(종료 코드 137). 리소스 제한을 확인하고 조정하세요.',
+    description: 'Nginx Pod가 메모리 한도를 넘어 반복해서 강제 종료됩니다(OOMKilled, 종료 코드 137). 리소스 제한을 확인하고 조정하세요.',
     cause:
-      '앱이 시작할 때 쓰는 메모리보다 컨테이너 메모리 한도(limit, 6Mi)가 낮아 새 Pod가 반복 종료(종료 코드 137)됐습니다. `kubectl describe pod`의 Last State(Exit Code 137)와 Limits를 확인하고 `kubectl set resources deployment/nginx --limits=memory=128Mi`로 한도를 올리면 복구됩니다.',
+      'Pod에 주기적으로 메모리 부하(약 64MB)가 걸리는데 컨테이너 메모리 한도(limit)가 32Mi로 낮아, 부하가 올 때마다 OOMKilled(종료 코드 137)로 재시작됐습니다. 부하 사이에는 잠깐 Running으로 보이므로 `kubectl get pods`의 RESTARTS와 `kubectl describe pod`의 Last State(OOMKilled)·Limits를 함께 확인해야 합니다. `kubectl set resources deployment/nginx --limits=memory=128Mi`로 한도를 올리면 부하를 견디고 복구됩니다. Pod만 재시작하면 같은 한도로 다시 뜨므로 해결되지 않습니다.',
   },
   service_misconfig: {
     name: '끊어진 연결',
