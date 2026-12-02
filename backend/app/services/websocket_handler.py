@@ -21,8 +21,19 @@ from app.models import CommandLog, TerminalSession
 from app.services.command_executor import BaseCommandExecutor, create_command_executor
 from app.services.command_validator import CommandValidator
 from app.services.sandbox_service import SandboxRef
+from app.services.terminal_completion import (
+    MAX_LINE_LENGTH,
+    Completion,
+    KubernetesResourceLister,
+    ResourceLister,
+    no_resources,
+    complete,
+)
 
 logger = logging.getLogger(__name__)
+
+# Tab 을 누른 뒤 기다릴 수 있는 시간. 넘기면 후보 없이 응답해 입력을 막지 않는다.
+COMPLETION_TIMEOUT_SECONDS = 3
 
 # WebSocket close code
 CLOSE_REPLACED = 4000  # 같은 세션에 새 연결이 들어와 이전 연결을 종료
@@ -33,11 +44,16 @@ CLOSE_ENVIRONMENT_UNAVAILABLE = 4010
 
 
 class WebSocketHandler:
-    def __init__(self, executor: BaseCommandExecutor | None = None):
+    def __init__(
+        self,
+        executor: BaseCommandExecutor | None = None,
+        resource_lister: ResourceLister | None = None,
+    ):
         self.active_connections: dict[str, WebSocket] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self.command_validator = CommandValidator()
         self._executor = executor
+        self._resource_lister = resource_lister
 
     @property
     def command_executor(self) -> BaseCommandExecutor:
@@ -109,6 +125,10 @@ class WebSocketHandler:
                 except ValueError:
                     # 잘못된 JSON(배열·문자열·깨진 본문)으로 연결을 끊지 않는다.
                     await self._send_error(websocket, "잘못된 메시지 형식입니다.")
+                    continue
+                if isinstance(data, dict) and data.get("type") == "complete":
+                    # 명령 실행 락을 잡지 않는다. 명령이 도는 중에도 다음 입력을 완성할 수 있다.
+                    await self._handle_complete(websocket, data, session)
                     continue
                 if not isinstance(data, dict) or data.get("type") != "command":
                     continue
@@ -209,6 +229,40 @@ class WebSocketHandler:
             )
             session.last_activity = datetime.now(timezone.utc)
             await db.commit()
+
+    async def _handle_complete(self, websocket: WebSocket, data: dict, session: TerminalSession):
+        line = data.get("line")
+        if not isinstance(line, str):
+            return
+        try:
+            result = await asyncio.wait_for(
+                complete(
+                    line,
+                    environment=session.environment,
+                    # 클라이언트가 보낸 값이 아니라 세션의 네임스페이스로만 찾는다.
+                    namespace=session.namespace,
+                    list_resources=self.resource_lister,
+                ),
+                timeout=COMPLETION_TIMEOUT_SECONDS,
+            )
+        except asyncio.TimeoutError:
+            result = Completion(start=len(line[:MAX_LINE_LENGTH]), candidates=[])
+        await websocket.send_json({
+            "type": "completion",
+            # 늦게 도착한 응답을 프론트가 버릴 수 있게 요청 번호를 그대로 돌려준다.
+            "request_id": data.get("request_id"),
+            "start": result.start,
+            "candidates": result.candidates,
+        })
+
+    @property
+    def resource_lister(self) -> ResourceLister:
+        if self._resource_lister is None:
+            # mock 터미널은 클러스터가 없으므로 리소스 이름 없이 명령어만 완성한다.
+            self._resource_lister = (
+                KubernetesResourceLister() if settings.TERMINAL_BACKEND == "sandbox" else no_resources
+            )
+        return self._resource_lister
 
     @staticmethod
     async def _touch_session(db: AsyncSession, session: TerminalSession):

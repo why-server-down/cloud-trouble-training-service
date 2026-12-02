@@ -519,6 +519,41 @@ class ScenarioService:
         await db.commit()
         return {"message": "AI 시나리오를 포기했습니다"}
 
+    async def force_complete(
+        self, db: AsyncSession, attempt: MissionAttempt, *, forced_by: str
+    ) -> MissionAttempt:
+        """검증 없이 AI 시나리오를 완료 처리한다(어드민 시연용).
+
+        정상 완료와 같은 점수식·장애 정리를 거치고, 검증을 건너뛴 사실을 남긴다.
+        """
+        if attempt.status != "in_progress" or attempt.attempt_type != "ai_scenario":
+            raise ValueError("진행 중인 AI 시나리오가 없습니다")
+        scenario = (
+            await db.execute(
+                select(GeneratedScenario).where(GeneratedScenario.id == attempt.scenario_id)
+            )
+        ).scalar_one()
+
+        now = datetime.now(timezone.utc)
+        attempt.status = "completed"
+        attempt.end_time = now
+        attempt.final_score = self._scoring.calculate_score(
+            scenario.base_score, attempt.start_time, now,
+            attempt.hints_used, scenario.hint_penalty,
+        )
+        attempt.last_validation_result = {
+            "resolved": True,
+            "forced": True,
+            "forced_by": forced_by,
+            "environment": scenario.environment,
+            "checked_at": now.isoformat(),
+        }
+        scenario.status = "completed"
+        await self._cleanup_chaos(attempt)
+        await db.commit()
+        await db.refresh(attempt)
+        return attempt
+
     async def use_hint(self, db: AsyncSession, user_id: uuid.UUID) -> MissionAttempt:
         """AI 시나리오 힌트 사용."""
         attempt = await self._get_active_attempt(db, user_id)

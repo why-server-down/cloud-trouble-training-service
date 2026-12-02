@@ -132,6 +132,36 @@ app/
   | 4004 | 세션·샌드박스 없음 (세션 id 형식 오류 포함) |
   | 4010 | 환경 미가용 |
 
+  - 메시지 (클라이언트 → 서버)
+
+  | type | 필드 | 응답 |
+  |---|---|---|
+  | `command` | `command`, `confirmed?` | `output` / `error` / `confirm` |
+  | `complete` | `line`, `request_id` | `{"type":"completion","request_id","start","candidates":[...]}` |
+
+  - **Tab 자동완성(`complete`)** — `terminal_completion.py`. 프론트는 `line[start:]` 를 후보로 바꾼다.
+    - kubernetes: `kubectl` → 정책 허용 하위 명령(`KubectlPolicy.ALLOWED_SUBCOMMANDS`) → 리소스 종류 →
+      **세션 네임스페이스** 안 리소스 이름(`deployment/ng` 형식 포함). `-n` 뒤에는 자기 네임스페이스만,
+      `-o` 뒤에는 출력 형식. 이름은 백엔드 Kubernetes API 로 읽고 실패하면 빈 목록이다.
+    - linux: 첫 단어만(정책 허용 명령). docker: `docker` 와 하위 명령.
+    - 명령 실행 락을 잡지 않는다. 3초 안에 못 찾으면 후보 없이 응답한다.
+    - 정책이 막는 명령은 후보로 내지 않는다. 사용자가 정답으로 착각한다.
+
+### 어드민 (시연용)
+`ADMIN_USERNAMES`(쉼표 구분 username)에 있는 계정만. 그 외는 403. DB 컬럼 없이 설정으로만 정한다.
+**지정한 username 을 아무나 먼저 가입하면 어드민이 되므로 배포 직후 먼저 가입해 선점한다.**
+
+- 잠금 해제: 고정 미션 순서 잠금(`list_missions`·`start_mission`)과 AI 모드 잠금(`unlock-status`·`start-random`)을 건너뛴다
+- `GET /api/auth/me` 응답에 `is_admin` (화면 노출용. 권한 판단은 서버가 매 요청 다시 한다)
+- `GET /api/admin/users` - 사용자별 완료 수·점수·진행 중 시도 🔒admin
+- `POST /api/admin/users/{user_id}/attempt/complete` - 진행 중 시도를 **검증 없이** 완료 🔒admin
+  - 정상 완료와 같은 점수식·장애 정리. `last_validation_result` 에 `forced: true`, `forced_by` 를 남긴다
+- `POST /api/admin/users/{user_id}/attempt/abandon` - 진행 중 시도 포기 + 장애 정리 🔒admin
+- `POST /api/admin/users/{user_id}/reset` - 시도·AI 시나리오·튜터 대화 삭제(계정은 유지) 🔒admin
+  - 진행 중 시도는 먼저 포기 처리해 장애를 되돌린다
+  - **되돌리지 못한 장애(`chaos_id` 가 남은 시도)가 있으면 지우지 않고 400** — 기록을 지우면
+    재시작 정리도 그 장애를 찾지 못해 클러스터에 영구히 남는다
+
 ### 시도 조회
 - `GET /api/attempts/{attempt_id}` - 내 시도 하나 (끝난 시도 포함, 고정 미션·AI 시나리오 공통) 🔒 (BE-30)
   - Response: `MissionAttemptResponse` — `{"id","user_id","mission_id","attempt_type","scenario_id","environment","status","start_time","end_time","final_score","hints_used"}`

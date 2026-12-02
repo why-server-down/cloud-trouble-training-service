@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.admin import is_admin
 from app.core.database import get_db
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models import MissionAttempt, User
@@ -71,6 +72,7 @@ async def get_profile(
         created_at=current_user.created_at,
         missions_completed=stats.missions_completed,
         total_score=stats.total_score,
+        is_admin=is_admin(current_user),
     )
 
 
