@@ -101,7 +101,7 @@ cloud-trouble-training-service/
 ```bash
 # 1. Chaos Mesh 설치 (최초 1회, 실제 K8s 장애 주입을 쓸 때만)
 helm repo add chaos-mesh https://charts.chaos-mesh.org
-helm install chaos-mesh chaos-mesh/chaos-mesh -n chaos-testing --create-namespace \
+helm install chaos-mesh chaos-mesh/chaos-mesh -n chaos-mesh --create-namespace \
   --set chaosDaemon.runtime=containerd \
   --set chaosDaemon.socketPath=/run/containerd/containerd.sock
 
