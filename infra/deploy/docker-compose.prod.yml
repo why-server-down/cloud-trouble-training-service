@@ -1,0 +1,46 @@
+# 개인 서버 배포용 override. 기본 docker-compose.yml 위에 겹쳐서 쓴다.
+#
+#   docker compose -f docker-compose.yml -f infra/deploy/docker-compose.prod.yml up -d --build
+#
+# 기본 compose 는 로컬 개발용이라 배포에서 문제가 되는 세 가지를 여기서 바꾼다.
+#   1) backend 에 루트 .env 를 통째로 넘긴다. 기본 compose 는 environment: 에 적힌
+#      키만 넘겨서 CHAT_RATE_LIMIT_PER_MINUTE 같은 운영 값이 조용히 무시됐다.
+#   2) VITE_* 를 필수로 받는다. 기본값(localhost:8000)으로 빌드되면 다른 사람의
+#      브라우저에서 API 호출이 전부 실패하는데, 빌드는 성공해서 늦게 발견된다.
+#   3) Postgres 비밀번호와 SECRET_KEY 를 필수로 받고 production 검사를 켠다.
+#
+# 필요한 값은 infra/deploy/.env.prod.example 참고. 값이 없으면 compose 가
+# 기동 전에 실패한다(:? 문법).
+
+services:
+  frontend:
+    build:
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:?배포 도메인을 VITE_API_BASE_URL 에 지정하세요 (예 https://afterfail.example.com)}
+        VITE_WS_BASE_URL: ${VITE_WS_BASE_URL:?배포 도메인을 VITE_WS_BASE_URL 에 지정하세요 (예 wss://afterfail.example.com)}
+
+  backend:
+    # 경로는 프로젝트 디렉터리(첫 번째 -f 파일 위치) 기준이다.
+    # 모르는 키(GF_*, VITE_* 등)는 pydantic-settings 가 환경변수에서 무시한다.
+    env_file:
+      - .env
+    # 스키마는 Alembic 으로만 관리한다. create_all 은 기존 테이블을 ALTER 하지
+    # 않으므로 배포에서는 끄고, 매 기동 전에 마이그레이션을 적용한다.
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      # environment: 가 env_file 보다 우선한다. 아래 값은 .env 에 무엇이 있든 고정된다.
+      ENV: production
+      AUTO_CREATE_SCHEMA: "false"
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY 를 32자 이상으로 지정하세요 (openssl rand -hex 32)}
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 를 지정하세요}@postgres:5432/k8s_survival
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS 에 배포 origin 을 지정하세요}
+      # 인터넷에 열린 호스트에는 privileged DinD(Docker 환경)를 열지 않는다.
+      ENABLED_ENVIRONMENTS: ${ENABLED_ENVIRONMENTS:-kubernetes,linux}
+
+  postgres:
+    environment:
+      # 볼륨이 처음 만들어질 때만 적용된다. 이미 초기화된 볼륨은 비밀번호가 바뀌지 않는다.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 를 지정하세요}
