@@ -222,3 +222,18 @@ def test_scenario_check_applies_fault_invariant_after_rules_and_fallback():
     invariant = source.index("fault_invariants_hold")
     advisory = source.index("get_validation_agent")
     assert fallback < invariant < advisory
+
+
+def test_ai_oom_plan_records_the_chaos_mesh_injection_that_actually_runs():
+    from app.services.chaos_plan import ChaosPlanCompiler
+
+    # AI 가 준 memory_limit 은 주입기가 쓰지 않는다. 계획 기록이 실제 주입과 같아야 한다.
+    scenario = {"fault": {"type": "oom_killed", "target": {"name": "nginx"}, "parameters": {"memory_limit": "6Mi"}}}
+    plan = ChaosPlanCompiler().compile(scenario, "user-1")
+
+    schedule, patch = plan.steps
+    assert (schedule.kind, schedule.resource) == ("chaos_mesh_create", "schedule")
+    assert schedule.spec["selector"] == {"namespaces": ["user-1"], "labelSelectors": {"app": "nginx"}}
+    limits = patch.patch["spec"]["template"]["spec"]["containers"][0]["resources"]["limits"]
+    assert limits == {"memory": MEMORY_STRESS_LIMIT}
+    assert [s.kind for s in plan.rollback] == ["chaos_mesh_delete", "k8s_patch"]
