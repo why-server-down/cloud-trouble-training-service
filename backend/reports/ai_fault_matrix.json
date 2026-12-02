@@ -1,0 +1,205 @@
+{
+  "generated_at": "2026-12-02T23:01:18+0900",
+  "cluster": "docker-desktop",
+  "runs": [
+    {
+      "fault_type": "image_pull_error",
+      "chaos_type": "pod_failure",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl set image deployment/nginx nginx=nginx:1.29"
+      ],
+      "detect_ms": 4056.7,
+      "resolve_ms": 4053.2
+    },
+    {
+      "fault_type": "crash_loop",
+      "chaos_type": "crash_loop",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl patch deployment nginx --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/command\"}]'"
+      ],
+      "detect_ms": 4059.9,
+      "resolve_ms": 4068.0
+    },
+    {
+      "fault_type": "oom_killed",
+      "chaos_type": "memory_stress",
+      "plan_steps": [
+        "chaos_mesh_create:schedule",
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl set resources deployment/nginx --limits=memory=128Mi"
+      ],
+      "detect_ms": 4086.6,
+      "resolve_ms": 6114.9
+    },
+    {
+      "fault_type": "service_selector_mismatch",
+      "chaos_type": "service_misconfig",
+      "plan_steps": [
+        "k8s_patch:service"
+      ],
+      "user_recovery": [
+        "kubectl patch svc webapp-svc -p '{\"spec\":{\"selector\":{\"app\":\"webapp\"}}}'"
+      ],
+      "detect_ms": 4047.6,
+      "resolve_ms": 4056.2
+    },
+    {
+      "fault_type": "network_latency",
+      "chaos_type": "network_latency",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl patch deployment nginx --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/readinessProbe\"}]'"
+      ],
+      "detect_ms": 4036.8,
+      "resolve_ms": 6062.7
+    },
+    {
+      "fault_type": "probe_failure",
+      "chaos_type": "network_latency",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl patch deployment nginx --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/readinessProbe\"}]'"
+      ],
+      "detect_ms": 4049.6,
+      "resolve_ms": 6077.6
+    },
+    {
+      "fault_type": "configmap_misconfig",
+      "chaos_type": "configmap_misconfig",
+      "plan_steps": [
+        "k8s_create:configmap",
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl patch deployment nginx --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/volumeMounts\"},{\"op\":\"remove\",\"path\":\"/spec/template/spec/volumes\"}]'"
+      ],
+      "detect_ms": 8120.0,
+      "resolve_ms": 6064.2
+    },
+    {
+      "fault_type": "liveness_probe_failure",
+      "chaos_type": "liveness_probe",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl patch deployment nginx --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/livenessProbe\"}]'"
+      ],
+      "detect_ms": 36359.7,
+      "resolve_ms": 6051.8
+    },
+    {
+      "fault_type": "init_container_failure",
+      "chaos_type": "init_container_failure",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl patch deployment nginx --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/template/spec/initContainers\"}]'"
+      ],
+      "detect_ms": 4037.7,
+      "resolve_ms": 6068.5
+    },
+    {
+      "fault_type": "node_selector_mismatch",
+      "chaos_type": "node_selector_mismatch",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl patch deployment nginx --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/template/spec/nodeSelector\"}]'"
+      ],
+      "detect_ms": 4052.4,
+      "resolve_ms": 6069.9
+    },
+    {
+      "fault_type": "compound_probe_cascade",
+      "chaos_type": "compound_probe_cascade",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl set image deployment/nginx nginx=nginx:1.29",
+        "kubectl patch deployment nginx --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/readinessProbe\"}]'"
+      ],
+      "detect_ms": 4054.1,
+      "resolve_ms": 4055.2
+    },
+    {
+      "fault_type": "compound_crash_service",
+      "chaos_type": "compound_crash_service",
+      "plan_steps": [
+        "k8s_patch:deployment",
+        "k8s_create:service"
+      ],
+      "user_recovery": [
+        "kubectl patch deployment nginx --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/command\"}]'",
+        "kubectl patch svc webapp-svc -p '{\"spec\":{\"selector\":{\"app\":\"webapp\"}}}'"
+      ],
+      "detect_ms": 4068.6,
+      "resolve_ms": 4066.8
+    },
+    {
+      "fault_type": "wrong_image_registry",
+      "chaos_type": "wrong_image_registry",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl set image deployment/nginx nginx=nginx:1.29"
+      ],
+      "detect_ms": 4038.4,
+      "resolve_ms": 6072.7
+    },
+    {
+      "fault_type": "secret_ref_missing",
+      "chaos_type": "secret_ref_missing",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl create secret generic missing-app-secret --from-literal=key=value"
+      ],
+      "detect_ms": 4049.7,
+      "resolve_ms": 18217.0
+    },
+    {
+      "fault_type": "pvc_unbound",
+      "chaos_type": "pvc_unbound",
+      "plan_steps": [
+        "k8s_create:pvc",
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl patch deployment nginx --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/volumeMounts\"},{\"op\":\"remove\",\"path\":\"/spec/template/spec/volumes\"}]'",
+        "kubectl delete pvc nginx-data"
+      ],
+      "detect_ms": 4051.0,
+      "resolve_ms": 4048.5
+    },
+    {
+      "fault_type": "cpu_throttle",
+      "chaos_type": "cpu_throttle",
+      "plan_steps": [
+        "k8s_patch:deployment"
+      ],
+      "user_recovery": [
+        "kubectl set resources deployment/nginx --limits=cpu=100m --requests=cpu=50m"
+      ],
+      "detect_ms": 4052.1,
+      "resolve_ms": 8090.3
+    }
+  ]
+}
