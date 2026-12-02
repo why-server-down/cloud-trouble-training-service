@@ -45,7 +45,7 @@ results = rag_service.search_knowledge(
 
 ```
 fault_type=oom_killed
-symptoms=OOMKilled, restart_count=5, memory limit 6Mi
+symptoms=OOMKilled, restart_count=5, memory limit 32Mi
 question=왜 Pod가 계속 재시작되나요?
 ```
 
