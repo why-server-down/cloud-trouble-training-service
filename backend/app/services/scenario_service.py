@@ -24,6 +24,7 @@ from app.services.chaos_plan import (
 )
 from app.services.scoring_service import HINT_LIMIT_MESSAGE, MAX_HINT_LEVEL, ScoringService
 from app.services.validation_rule_service import ValidationRuleService
+from app.services.validation_service import BaseValidationService
 from app.core.config import settings
 from app.core import environments
 from app.core.environments import DEFAULT_ENVIRONMENT
@@ -48,8 +49,10 @@ class ScenarioService:
         injector_for: Callable[[str], BaseChaosInjector],
         scoring_service: ScoringService,
         validation_rule_service: ValidationRuleService,
+        validation_for: Callable[[str], BaseValidationService] | None = None,
     ):
         self._injector_for = injector_for
+        self._validation_for = validation_for
         self._scoring = scoring_service
         self._vrs = validation_rule_service
         self._compiler = ChaosPlanCompiler()
@@ -362,6 +365,19 @@ class ScenarioService:
             "current_score": current_score,
         }
 
+    async def _fault_resolved(self, scenario: GeneratedScenario, namespace: str) -> bool:
+        """주입한 장애가 고쳐졌는가. 환경마다 고정 미션과 같은 검증기를 쓴다."""
+        if scenario.environment == environments.KUBERNETES:
+            return (
+                await self._vrs.k8s_check_by_fault_type(scenario.fault_type, namespace)
+                and await self._vrs.fault_invariants_hold(scenario.fault_type, namespace)
+            )
+        if self._validation_for is None:
+            return False
+        chaos_type = FAULT_TYPE_TO_CHAOS_TYPE.get(scenario.fault_type, scenario.fault_type)
+        result = await self._validation_for(scenario.environment).check_resolution(chaos_type, namespace)
+        return result.is_resolved
+
     async def check_and_complete(self, db: AsyncSession, user_id: uuid.UUID) -> dict:
         """AI 시나리오 완료 검증."""
         attempt = await self._get_active_attempt(db, user_id)
@@ -384,20 +400,13 @@ class ScenarioService:
             use_mock=(settings.VALIDATION_BACKEND == "mock"),
         )
 
-        # mock 룰만 있거나 accepted 룰이 없으면 K8s 직접 검증 fallback
-        # (실제 K8s 상태도 False면 fallback도 False → 안전)
-        if not resolved and settings.VALIDATION_BACKEND != "mock":
-            resolved = await self._vrs.k8s_check_by_fault_type(
-                fault_type=scenario.fault_type,
-                namespace=namespace,
-            )
-
-        # AI 룰이 'running' 만 보더라도 장애의 원인이 고쳐졌는지는 따로 확인한다.
-        if resolved and settings.VALIDATION_BACKEND != "mock":
-            resolved = await self._vrs.fault_invariants_hold(
-                fault_type=scenario.fault_type,
-                namespace=namespace,
-            )
+        # 완료 판정은 주입한 장애 타입의 검증으로 한다. AI 룰 결과는 기록만 한다.
+        # 예전에는 AI 룰이 통과하면 그대로 완료였다. 실제 LLM 은 장애 대상이 nginx 여도
+        # `deployment:webapp:running` 을 만들었고, 주입기가 정상 webapp 을 만드는 장애
+        # (service_selector_mismatch 등)에서는 고치지 않아도 그 룰이 통과한다. 또 룰이 실패하면
+        # K8s 전용 fallback 으로만 넘어가 docker/linux AI 시나리오는 영영 완료되지 않았다.
+        if settings.VALIDATION_BACKEND != "mock":
+            resolved = await self._fault_resolved(scenario, namespace)
 
         # AI 판정은 **advisory 로만** 쓴다. mechanical 결과를 뒤집지 않는다.
         #
