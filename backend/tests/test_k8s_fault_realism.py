@@ -216,12 +216,76 @@ async def test_fault_types_without_invariant_are_not_blocked():
     assert await ValidationRuleService().fault_invariants_hold("image_pull_error", "user-1") is True
 
 
-def test_scenario_check_applies_fault_invariant_after_rules_and_fallback():
+def test_scenario_completion_is_decided_by_fault_check_not_ai_rules():
+    """AI 룰은 기록만 하고, 완료는 주입한 장애 타입의 검증이 정한다."""
     source = inspect.getsource(scenario_module.ScenarioService.check_and_complete)
-    fallback = source.index("k8s_check_by_fault_type")
-    invariant = source.index("fault_invariants_hold")
+    rules = source.index("check_rules")
+    decided = source.index("resolved = await self._fault_resolved")
     advisory = source.index("get_validation_agent")
-    assert fallback < invariant < advisory
+    assert rules < decided < advisory
+    assert "k8s_check_by_fault_type" not in source  # fallback 이 아니라 _fault_resolved 가 정한다
+
+
+class _VRS:
+    def __init__(self, check, invariant):
+        self.calls = []
+        self._check, self._invariant = check, invariant
+
+    async def k8s_check_by_fault_type(self, fault_type, namespace):
+        self.calls.append("check")
+        return self._check
+
+    async def fault_invariants_hold(self, fault_type, namespace):
+        self.calls.append("invariant")
+        return self._invariant
+
+
+def _scenario_service(vrs=None, validation_for=None):
+    return scenario_module.ScenarioService(
+        injector_for=None, scoring_service=None, validation_rule_service=vrs,
+        validation_for=validation_for,
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("check, invariant, resolved", [
+    (True, True, True), (True, False, False), (False, True, False),
+])
+async def test_kubernetes_ai_fault_needs_fault_check_and_invariant(check, invariant, resolved):
+    service = _scenario_service(vrs=_VRS(check, invariant))
+    scenario = NS(environment="kubernetes", fault_type="oom_killed")
+    assert await service._fault_resolved(scenario, "user-1") is resolved
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("environment, fault_type", [
+    ("docker", "docker_network_disconnect"),
+    ("linux", "linux_process_flood"),
+])
+async def test_sandbox_ai_fault_uses_the_environment_validator(environment, fault_type):
+    # 예전에는 K8s 전용 fallback 만 있어 docker/linux AI 시나리오가 영영 완료되지 않았다.
+    seen = {}
+
+    class _Validator:
+        async def check_resolution(self, chaos_type, namespace):
+            seen.update(chaos_type=chaos_type, namespace=namespace)
+            return NS(is_resolved=True)
+
+    def validation_for(env):
+        seen["environment"] = env
+        return _Validator()
+
+    service = _scenario_service(validation_for=validation_for)
+    scenario = NS(environment=environment, fault_type=fault_type)
+    assert await service._fault_resolved(scenario, "user-1") is True
+    assert seen == {"environment": environment, "chaos_type": fault_type, "namespace": "user-1"}
+
+
+def test_scenario_service_is_wired_with_environment_validators():
+    from app.services import service_factory
+
+    service = service_factory.create_scenario_service()
+    assert service._validation_for is service_factory.create_validation_service
 
 
 def test_ai_oom_plan_records_the_chaos_mesh_injection_that_actually_runs():
