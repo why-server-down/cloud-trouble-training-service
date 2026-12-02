@@ -204,7 +204,7 @@ app/
 | chaos_type | 방식 | 사용자 Fix |
 |---|---|---|
 | `pod_failure` | nginx 이미지를 `nginx:wrongtag`로 패치 → ImagePullBackOff | `kubectl set image deployment/nginx nginx=nginx:latest` |
-| `memory_stress` | nginx 메모리 limit을 6Mi로 낮춤 + StressChaos 64MB 압박 → OOMKilled | `kubectl patch deployment/nginx`으로 memory limit 상향 |
+| `memory_stress` | nginx 메모리 limit을 32Mi로 낮춤 + Chaos Mesh `Schedule`이 30초마다 StressChaos 64MB(nginx Pod만) → OOMKilled 반복. Chaos Mesh가 없으면 limit을 건드리기 전에 실패 | `kubectl set resources deployment/nginx --limits=memory=128Mi` (검증 기준 ≥ 96Mi) |
 | `service_misconfig` | webapp Deployment + 잘못된 selector의 Service 생성 | `kubectl patch svc webapp-svc -p '{"spec":{"selector":{"app":"webapp"}}}'` |
 | `network_latency` | nginx readinessProbe에 존재하지 않는 경로 주입 + 롤아웃 전략을 `maxSurge=0`으로 조정 | `kubectl patch deployment nginx -p '...'`으로 readinessProbe 제거 |
 | `wrong_image_registry` | private registry 이미지로 패치 → unauthorized ImagePullBackOff | `kubectl set image deployment/nginx nginx=nginx:latest` |

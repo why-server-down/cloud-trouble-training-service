@@ -4,7 +4,6 @@ ValidationRuleService - AI 생성 검증 조건의 저장, 가드, 실행.
 Mock 모드: in-memory 해결 상태 추적.
 """
 import asyncio
-import re
 import uuid
 from dataclasses import dataclass
 
@@ -165,19 +164,17 @@ class ValidationRuleService:
                         passed = updated >= desired and available >= desired and unavailable == 0
                         return passed, float(available)
                     elif check_type == "memory_limit" and len(parts) >= 4:
-                        threshold = parts[3]  # e.g. "20Mi"
+                        from kubernetes.utils import parse_quantity
+
+                        threshold = parts[3]  # e.g. "96Mi"
                         containers = dep.spec.template.spec.containers
+                        # 예전에는 숫자만 떼어 Mi/Gi/Ki 만 환산했다. "100M" 은 100Mi 로, "1G" 는 1Mi 로 읽혔다.
                         for c in containers:
-                            if c.resources and c.resources.limits:
+                            if c.name == name and c.resources and c.resources.limits:
                                 mem = c.resources.limits.get("memory", "0")
-                                val = int(re.sub(r"[^0-9]", "", mem) or 0)
-                                unit = re.sub(r"[0-9]", "", mem).upper()
-                                thresh_val = int(re.sub(r"[^0-9]", "", threshold) or 0)
-                                thresh_unit = re.sub(r"[0-9]", "", threshold).upper()
-                                multiplier = {"MI": 1, "GI": 1024, "KI": 1 / 1024, "": 1 / (1024 * 1024)}
-                                val_mi = val * multiplier.get(unit, 1)
-                                thresh_mi = thresh_val * multiplier.get(thresh_unit, 1)
-                                return val_mi >= thresh_mi, val_mi
+                                limit_bytes = parse_quantity(mem)
+                                passed = limit_bytes >= parse_quantity(threshold)
+                                return passed, float(limit_bytes) / (1024 * 1024)
                         return False, 0.0
 
                 elif parts[0] == "service" and len(parts) >= 3:
@@ -233,6 +230,24 @@ class ValidationRuleService:
             "service:webapp-svc:endpoints",
         ],
     }
+
+    # 어떤 검증 경로(AI 룰·fallback)로 통과했든 반드시 함께 만족해야 하는 조건.
+    # memory_stress 는 Chaos Mesh 가 30초마다 부하를 걸어, limit 을 고치지 않아도 부하 사이에
+    # Pod 가 잠깐 Running/Ready 가 된다. 그 순간 'running' 만 보는 룰이 통과하지 않게 한다.
+    _FAULT_TYPE_REQUIRED_K8S_QUERIES: dict[str, list[str]] = {
+        "oom_killed":    ["deployment:nginx:memory_limit:96Mi"],
+        "memory_stress": ["deployment:nginx:memory_limit:96Mi"],
+    }
+
+    async def fault_invariants_hold(self, fault_type: str, namespace: str) -> bool:
+        queries = self._FAULT_TYPE_REQUIRED_K8S_QUERIES.get(fault_type)
+        if not queries:
+            return True
+        results = await asyncio.gather(*[
+            self._run_k8s(self._make_fallback_rule(q, fault_type), namespace)
+            for q in queries
+        ])
+        return all(r.passed for r in results)
 
     async def k8s_check_by_fault_type(self, fault_type: str, namespace: str) -> bool:
         """accepted 검증 룰이 없을 때 fault_type 기반 K8s 직접 검증 fallback."""

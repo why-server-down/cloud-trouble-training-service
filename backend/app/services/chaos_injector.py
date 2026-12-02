@@ -99,13 +99,16 @@ class MockChaosInjector(BaseChaosInjector):
         return True
 
 
-# memory_stress 의 앱 시작 명령. 48MB 를 한 번 쓴 뒤 nginx 로 바뀐다. limit 이 그보다 작으면
-# 할당이 강제 종료(137)되고 && 때문에 컨테이너가 끝난다. 128Mi 에서는 정상으로 뜬다(실측).
-MEMORY_DEMAND_COMMAND = [
-    "sh",
-    "-c",
-    'head -c 48m /dev/zero | tail > /dev/null && exec nginx -g "daemon off;"',
-]
+# memory_stress 는 limit 을 낮추고 Chaos Mesh 로 메모리 부하를 반복해서 건다.
+# 실측(Docker Desktop k8s v1.34.3, nginx:1.29, CPU 10개 노드): nginx 혼자 약 10MiB 라 32Mi 에서는
+# 버티고, 64MB 부하가 실리면 OOMKilled(137) → CrashLoopBackOff. 128Mi 로 올리면 부하가 실린 채로
+# peak 80MiB 에서 재시작 없이 돈다. 6Mi 는 nginx 혼자서도 넘어 Chaos Mesh 없이 증상이 났다.
+MEMORY_STRESS_LIMIT = "32Mi"
+MEMORY_STRESS_SIZE = "64MB"
+# StressChaos 한 번은 대상 컨테이너에 한 번만 들어간다. OOMKilled 로 재시작되면 다시 걸리지 않아
+# 재시작 1회 뒤 Running 으로 돌아왔다(실측). Schedule 로 주기마다 Pod 를 다시 골라 건다.
+MEMORY_STRESS_INTERVAL = "@every 30s"
+MEMORY_STRESS_DURATION = "20s"
 
 # cpu_throttle 의 readiness 검사. CPU 를 조금 쓰는 셸 루프라 CPU limit 100m 에서는 0.1초 안팎에
 # 끝나지만 1m 에서는 5초 넘게 걸려 timeoutSeconds 1 을 넘긴다(colima k3s 실측).
@@ -232,22 +235,76 @@ class ChaosMeshInjector(BaseChaosInjector):
         # 사용자 Fix: kubectl set image deployment/nginx nginx={TRAINING_K8S_IMAGE} -n {namespace}
         self._patch_nginx_container(namespace, image="nginx:wrongtag")
 
-    def _apply_stress_chaos(self, _chaos_id: str, namespace: str):
-        # 앱이 시작할 때 48MB 를 쓰는데 메모리 limit 을 6Mi 로 낮춘다 → 새 Pod 가 한도를 넘어
-        # 반복 종료된다(종료 코드 137, CrashLoopBackOff). 사용자 Fix: limit 을 128Mi 로 되돌린다.
+    def _apply_stress_chaos(self, chaos_id: str, namespace: str):
+        # nginx 메모리 limit 을 32Mi 로 낮추고 Chaos Mesh 가 30초마다 64MB 부하를 건다
+        # → OOMKilled(137) 반복, CrashLoopBackOff. 사용자 Fix: limit 을 128Mi 로 되돌린다.
         #
-        # 예전에는 limit 만 낮추고 Chaos Mesh StressChaos 로 압박했다. nginx 는 6Mi 로도 잘 돌아서
-        # 증상이 전적으로 StressChaos 에 달려 있었고, Chaos Mesh 가 없는 클러스터에서는 CR 생성이
-        # 404 로 실패하며 limit 6Mi 만 남겼다(실클러스터 확인). 컨테이너 안의 수요로 바꿔 어느 클러스터
-        # 에서나 같은 증상이 나게 한다.
+        # Schedule 을 먼저 만든다. Chaos Mesh 가 없는 클러스터에서는 여기서 404 로 실패해
+        # limit 만 낮아진 채 남지 않는다(예전에 실제로 그렇게 남았다).
+        self._create_memory_stress_schedule(chaos_id, namespace)
         self._patch_nginx_container(
             namespace,
-            command=MEMORY_DEMAND_COMMAND,
             resources={
-                "requests": {"memory": "6Mi"},
-                "limits": {"memory": "6Mi"},
+                "requests": {"memory": MEMORY_STRESS_LIMIT},
+                "limits": {"memory": MEMORY_STRESS_LIMIT},
             },
         )
+
+    def _create_memory_stress_schedule(self, chaos_id: str, namespace: str) -> None:
+        from kubernetes.client.rest import ApiException  # type: ignore[attr-defined]
+
+        body = {
+            "apiVersion": f"{self.CHAOS_GROUP}/{self.CHAOS_VERSION}",
+            "kind": "Schedule",
+            "metadata": {"name": chaos_id, "namespace": self.CHAOS_NAMESPACE},
+            "spec": {
+                "schedule": MEMORY_STRESS_INTERVAL,
+                "type": "StressChaos",
+                "historyLimit": 2,
+                "concurrencyPolicy": "Forbid",
+                "stressChaos": {
+                    "mode": "all",
+                    # 같은 네임스페이스에 사용자 터미널 toolbox Pod 가 있다. nginx 만 고른다.
+                    "selector": {
+                        "namespaces": [namespace],
+                        "labelSelectors": {"app": "nginx"},
+                    },
+                    "stressors": {"memory": {"workers": 1, "size": MEMORY_STRESS_SIZE}},
+                    "duration": MEMORY_STRESS_DURATION,
+                },
+            },
+        }
+        try:
+            self._custom_api.create_namespaced_custom_object(
+                group=self.CHAOS_GROUP,
+                version=self.CHAOS_VERSION,
+                namespace=self.CHAOS_NAMESPACE,
+                plural="schedules",
+                body=body,
+            )
+        except ApiException as e:
+            if e.status == 404:
+                raise RuntimeError(
+                    f"Chaos Mesh 를 찾을 수 없습니다 (namespace={self.CHAOS_NAMESPACE}). "
+                    "memory_stress 는 Chaos Mesh 가 설치된 클러스터가 필요합니다."
+                ) from e
+            raise
+
+    def _delete_memory_stress_schedule(self, chaos_id: str) -> None:
+        # Schedule 이 만든 StressChaos 는 ownerReference 로 함께 지워지고 부하도 걷힌다(실측).
+        from kubernetes.client.rest import ApiException  # type: ignore[attr-defined]
+
+        try:
+            self._custom_api.delete_namespaced_custom_object(
+                group=self.CHAOS_GROUP,
+                version=self.CHAOS_VERSION,
+                namespace=self.CHAOS_NAMESPACE,
+                plural="schedules",
+                name=chaos_id,
+            )
+        except ApiException as e:
+            if e.status != 404:
+                raise
 
     def _apply_network_chaos(self, _chaos_id: str, namespace: str):
         # Readiness Probe 실패 주입: 존재하지 않는 경로 체크 → Pod Ready 0/1 → 서비스 엔드포인트 제외
@@ -555,8 +612,10 @@ class ChaosMeshInjector(BaseChaosInjector):
         # 이미지를 정상으로 복구
         self._patch_nginx_container(namespace, image=settings.TRAINING_K8S_IMAGE)
 
-    def _revert_memory_stress(self, _chaos_id: str, namespace: str):
-        # 메모리 수요 명령을 걷어 내고 limit 을 k8s_setup 의 기본값으로 되돌린다.
+    def _revert_memory_stress(self, chaos_id: str, namespace: str):
+        # 부하 Schedule 을 지우고 limit 을 k8s_setup 의 기본값으로 되돌린다.
+        # command=None 은 이전 방식(컨테이너 안 메모리 수요 명령)으로 주입된 시도를 정리하기 위해 둔다.
+        self._delete_memory_stress_schedule(chaos_id)
         self._patch_nginx_container(
             namespace,
             command=None,
