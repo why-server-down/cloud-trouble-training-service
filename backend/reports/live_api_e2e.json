@@ -1,0 +1,389 @@
+[
+  {
+    "kind": "static",
+    "environment": "kubernetes",
+    "level": 1,
+    "chaos_type": "pod_failure",
+    "pre_check_status": "in_progress",
+    "tutor": {
+      "status": 200,
+      "fallback": true,
+      "len": 38
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 100,
+    "seconds": 13.7
+  },
+  {
+    "kind": "static",
+    "environment": "kubernetes",
+    "level": 2,
+    "chaos_type": "memory_stress",
+    "pre_check_status": "in_progress",
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 100,
+    "seconds": 3.3
+  },
+  {
+    "kind": "static",
+    "environment": "kubernetes",
+    "level": 3,
+    "chaos_type": "service_misconfig",
+    "pre_check_status": "in_progress",
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 100,
+    "seconds": 0.2
+  },
+  {
+    "kind": "static",
+    "environment": "kubernetes",
+    "level": 4,
+    "chaos_type": "network_latency",
+    "pre_check_status": "in_progress",
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 100,
+    "seconds": 3.4
+  },
+  {
+    "kind": "ai",
+    "environment": "kubernetes",
+    "difficulty": "beginner",
+    "title": "Image Pull Error",
+    "generate_s": 17.3,
+    "fault_type": "image_pull_error",
+    "rules": "k8s:accepted:deployment:webapp:running",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": true,
+      "len": 38
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 60,
+    "seconds": 29.4
+  },
+  {
+    "kind": "ai",
+    "environment": "kubernetes",
+    "difficulty": "intermediate",
+    "title": "OOM Killed Pods",
+    "generate_s": 8.8,
+    "fault_type": "oom_killed",
+    "rules": "k8s:accepted:deployment:webapp:running",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": false,
+      "len": 225
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 120,
+    "seconds": 23.5
+  },
+  {
+    "kind": "ai",
+    "environment": "kubernetes",
+    "difficulty": "advanced",
+    "title": "Pod가 시작조차 못 합니다",
+    "generate_s": 6.0,
+    "fault_type": "init_container_failure",
+    "rules": "k8s:accepted:deployment:nginx:running",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": true,
+      "len": 38
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 130,
+    "seconds": 22.1
+  },
+  {
+    "kind": "ai",
+    "environment": "kubernetes",
+    "difficulty": "expert",
+    "title": "배포 후 간헐적으로 503 오류가 발생합니다",
+    "generate_s": 3.0,
+    "fault_type": "probe_failure",
+    "rules": "k8s:accepted:deployment:nginx:running",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": true,
+      "len": 38
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 150,
+    "seconds": 17.4
+  },
+  {
+    "kind": "static",
+    "environment": "docker",
+    "level": 1,
+    "chaos_type": "docker_container_stopped",
+    "pre_check_status": "in_progress",
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 100,
+    "seconds": 8.6
+  },
+  {
+    "kind": "static",
+    "environment": "docker",
+    "level": 2,
+    "chaos_type": "docker_network_disconnect",
+    "pre_check_status": "in_progress",
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 100,
+    "seconds": 0.7
+  },
+  {
+    "kind": "static",
+    "environment": "docker",
+    "level": 3,
+    "chaos_type": "docker_cpu_throttle",
+    "pre_check_status": "in_progress",
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 100,
+    "seconds": 0.6
+  },
+  {
+    "kind": "ai",
+    "environment": "docker",
+    "difficulty": "beginner",
+    "title": "컨테이너 CPU 제한",
+    "generate_s": 6.8,
+    "fault_type": "docker_cpu_throttle",
+    "rules": "mock:accepted:docker:docker_cpu_throttle:resolved",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": false,
+      "len": 250
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 80,
+    "seconds": 17.4
+  },
+  {
+    "kind": "ai",
+    "environment": "docker",
+    "difficulty": "intermediate",
+    "title": "컨테이너 네트워크 단절",
+    "generate_s": 12.2,
+    "fault_type": "docker_network_disconnect",
+    "rules": "mock:accepted:docker:docker_network_disconnect:resolved",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": false,
+      "len": 196
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 110,
+    "seconds": 21.7
+  },
+  {
+    "kind": "ai",
+    "environment": "docker",
+    "difficulty": "advanced",
+    "title": "컨테이너 예기치 않은 중지",
+    "generate_s": 12.2,
+    "fault_type": "docker_container_stopped",
+    "rules": "mock:accepted:docker:docker_container_stopped:resolved",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": true,
+      "len": 38
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 150,
+    "seconds": 25.3
+  },
+  {
+    "kind": "ai",
+    "environment": "docker",
+    "difficulty": "expert",
+    "title": "Unexpected Container Termination Cascade",
+    "generate_s": 5.8,
+    "fault_type": "docker_container_stopped",
+    "rules": "mock:accepted:docker:docker_container_stopped:resolved",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": true,
+      "len": 38
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 200,
+    "seconds": 18.2
+  },
+  {
+    "kind": "static",
+    "environment": "linux",
+    "level": 1,
+    "chaos_type": "linux_process_flood",
+    "pre_check_status": "in_progress",
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 100,
+    "seconds": 1.1
+  },
+  {
+    "kind": "static",
+    "environment": "linux",
+    "level": 2,
+    "chaos_type": "linux_disk_pressure",
+    "pre_check_status": "in_progress",
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 100,
+    "seconds": 2.3
+  },
+  {
+    "kind": "static",
+    "environment": "linux",
+    "level": 3,
+    "chaos_type": "linux_cpu_saturation",
+    "pre_check_status": "in_progress",
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 100,
+    "seconds": 1.8
+  },
+  {
+    "kind": "ai",
+    "environment": "linux",
+    "difficulty": "beginner",
+    "title": "Linux 프로세스 급증",
+    "generate_s": 12.3,
+    "fault_type": "linux_process_flood",
+    "rules": "mock:accepted:linux:linux_process_flood:resolved",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": true,
+      "len": 38
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 80,
+    "seconds": 34.2
+  },
+  {
+    "kind": "ai",
+    "environment": "linux",
+    "difficulty": "intermediate",
+    "title": "Linux CPU 포화",
+    "generate_s": 8.0,
+    "fault_type": "linux_cpu_saturation",
+    "rules": "mock:accepted:linux:linux_cpu_saturation:resolved",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": false,
+      "len": 207
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 110,
+    "seconds": 22.2
+  },
+  {
+    "kind": "ai",
+    "environment": "linux",
+    "difficulty": "advanced",
+    "title": "Unexpected Disk Full Error",
+    "generate_s": 7.9,
+    "fault_type": "linux_disk_pressure",
+    "rules": "mock:accepted:linux:linux_disk_pressure:resolved",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": true,
+      "len": 38
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 150,
+    "seconds": 19.1
+  },
+  {
+    "kind": "ai",
+    "environment": "linux",
+    "difficulty": "expert",
+    "title": "Process Flood Causing PID Exhaustion",
+    "generate_s": 6.9,
+    "fault_type": "linux_process_flood",
+    "rules": "mock:accepted:linux:linux_process_flood:resolved",
+    "pre_resolved": false,
+    "tutor": {
+      "status": 200,
+      "fallback": true,
+      "len": 62
+    },
+    "fix_outputs": [
+      "output:0"
+    ],
+    "ok": true,
+    "score": 250,
+    "seconds": 12.8
+  }
+]
