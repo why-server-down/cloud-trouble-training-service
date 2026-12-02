@@ -5,6 +5,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.admin import is_admin
 from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models import User
@@ -42,3 +43,10 @@ async def get_current_user(
         raise credentials_exception
 
     return user
+
+
+async def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
+    # 존재를 숨길 이유가 없는 관리 API 라 404 가 아니라 403 으로 알린다.
+    if not is_admin(current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="어드민 권한이 필요합니다")
+    return current_user

@@ -162,3 +162,44 @@ export const findHistoryMatch = (history: readonly string[], query: string, befo
 /** 이력 검색 중 입력줄 자리에 보여 줄 문구. */
 export const historySearchLabel = (query: string, match: string | null) =>
   match === null ? `(이력 검색 · 없음) '${query}': ` : `(이력 검색) '${query}': ${match}`
+
+/** 후보들의 공통 접두사. */
+export const commonPrefix = (items: readonly string[]): string => {
+  if (items.length === 0) return ''
+  let prefix = items[0]
+  for (const item of items.slice(1)) {
+    let length = 0
+    while (length < prefix.length && length < item.length && prefix[length] === item[length]) length += 1
+    prefix = prefix.slice(0, length)
+  }
+  return prefix
+}
+
+/**
+ * Tab 자동완성 결과를 입력줄에 어떻게 반영할지 정한다 (bash 와 같은 손버릇).
+ *
+ * - 후보가 하나면 끝까지 채우고 공백을 붙인다. `deployment/` 처럼 `/` 로 끝나면 이어 칠 것이라 붙이지 않는다.
+ * - 여럿이면 공통 접두사만큼 채운다. 더 채울 게 없으면 후보 목록을 보여 준다.
+ *
+ * `start` 는 서버가 알려준 바꿀 토큰의 시작 위치다. 그 뒤 글자로 시작하지 않는 후보는 버린다 —
+ * 응답이 오는 사이 입력이 바뀌었으면 엉뚱한 글자를 끼워 넣지 않기 위해서다.
+ */
+export type CompletionPlan =
+  | { kind: 'none' }
+  | { kind: 'insert'; text: string }
+  | { kind: 'list'; candidates: string[] }
+
+export const planCompletion = (line: string, start: number, candidates: readonly string[]): CompletionPlan => {
+  if (start < 0 || start > line.length) return { kind: 'none' }
+  const token = line.slice(start)
+  const matches = Array.from(new Set(candidates.filter((candidate) => candidate.startsWith(token))))
+  if (matches.length === 0) return { kind: 'none' }
+  if (matches.length === 1) {
+    const [only] = matches
+    const text = only.slice(token.length) + (only.endsWith('/') ? '' : ' ')
+    return text ? { kind: 'insert', text } : { kind: 'none' }
+  }
+  const prefix = commonPrefix(matches)
+  if (prefix.length > token.length) return { kind: 'insert', text: prefix.slice(token.length) }
+  return { kind: 'list', candidates: matches }
+}

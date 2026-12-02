@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import GeneratedScenario, Mission, MissionAttempt, User
+from app.core.admin import is_admin
 from app.core.metrics import MISSION_COMPLETIONS
 from app.core import environments
 from app.core.environments import DEFAULT_ENVIRONMENT
@@ -71,9 +72,10 @@ class MissionService:
         )
         completed_levels = set(completed_result.scalars().all())
 
+        admin = is_admin(user)
         mission_list = []
         for m in missions:
-            is_unlocked = m.level == 1 or (m.level - 1) in completed_levels
+            is_unlocked = admin or m.level == 1 or (m.level - 1) in completed_levels
             mission_list.append({"mission": m, "is_unlocked": is_unlocked})
         return mission_list
 
@@ -172,7 +174,8 @@ class MissionService:
         environments.assert_implemented(mission.environment)
 
         # 순차 잠금 해제 체크. 이전 레벨도 같은 환경 것만 인정한다.
-        if mission.level > 1:
+        # 어드민은 시연용으로 순서 없이 어떤 레벨이든 시작한다.
+        if mission.level > 1 and not is_admin(user):
             prev_completed = await db.execute(
                 select(MissionAttempt.id)
                 .join(Mission)
@@ -302,6 +305,40 @@ class MissionService:
         attempt.status = "abandoned"
         attempt.end_time = datetime.now(timezone.utc)
         attempt.final_score = 0
+        await self._cleanup_chaos(attempt)
+        await db.commit()
+        await db.refresh(attempt)
+        return attempt
+
+    async def force_complete(
+        self, db: AsyncSession, attempt: MissionAttempt, *, forced_by: str
+    ) -> MissionAttempt:
+        """검증 없이 완료 처리한다(어드민 시연용).
+
+        정상 완료와 같은 점수식·장애 정리를 거친다. 검증을 건너뛴 사실은
+        last_validation_result 에 남겨 나중에 정상 완료와 구분할 수 있게 한다.
+        """
+        if attempt.status != "in_progress" or attempt.attempt_type != "static_mission":
+            raise ValueError("진행 중인 고정 미션이 없습니다")
+        mission = (
+            await db.execute(select(Mission).where(Mission.id == attempt.mission_id))
+        ).scalar_one()
+
+        now = datetime.now(timezone.utc)
+        attempt.status = "completed"
+        attempt.end_time = now
+        attempt.final_score = self._scoring.calculate_score(
+            mission.base_score, attempt.start_time, now,
+            attempt.hints_used, mission.hint_penalty,
+        )
+        attempt.last_validation_result = {
+            "resolved": True,
+            "forced": True,
+            "forced_by": forced_by,
+            "environment": attempt.environment,
+            "checked_at": now.isoformat(),
+        }
+        MISSION_COMPLETIONS.labels(str(mission.level)).inc()
         await self._cleanup_chaos(attempt)
         await db.commit()
         await db.refresh(attempt)

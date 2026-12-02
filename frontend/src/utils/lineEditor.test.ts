@@ -5,6 +5,7 @@ import {
   deleteForward,
   deleteToStart,
   deleteWordBackward,
+  commonPrefix,
   findHistoryMatch,
   historySearchLabel,
   insertText,
@@ -12,6 +13,7 @@ import {
   moveHome,
   moveLeft,
   moveRight,
+  planCompletion,
   replaceLine,
   textWidth,
 } from './lineEditor'
@@ -111,5 +113,40 @@ describe('이력 검색 (FE-28)', () => {
   it('검색 문구는 찾은 명령과 실패를 구분한다', () => {
     expect(historySearchLabel('desc', 'kubectl describe pod nginx')).toBe("(이력 검색) 'desc': kubectl describe pod nginx")
     expect(historySearchLabel('helm', null)).toBe("(이력 검색 · 없음) 'helm': ")
+  })
+})
+
+describe('Tab 자동완성 반영', () => {
+  it('후보가 하나면 끝까지 채우고 공백을 붙인다', () => {
+    expect(planCompletion('kubectl desc', 8, ['describe'])).toEqual({ kind: 'insert', text: 'ribe ' })
+  })
+
+  it('종류/ 로 끝나는 후보는 이어 칠 것이라 공백을 붙이지 않는다', () => {
+    expect(planCompletion('kubectl logs deploy', 13, ['deployment/'])).toEqual({ kind: 'insert', text: 'ment/' })
+  })
+
+  it('여럿이면 공통 접두사까지만 채운다', () => {
+    const candidates = ['nginx-574df6669-pbzgh', 'nginx-7d87b75dd8-b2jw5']
+    expect(planCompletion('kubectl logs ng', 13, candidates)).toEqual({ kind: 'insert', text: 'inx-' })
+  })
+
+  it('더 채울 게 없으면 목록을 보여 준다', () => {
+    const candidates = ['delete', 'describe']
+    expect(planCompletion('kubectl de', 8, candidates)).toEqual({ kind: 'list', candidates })
+  })
+
+  it('이미 다 친 후보면 공백만 붙인다', () => {
+    expect(planCompletion('kubectl get', 8, ['get'])).toEqual({ kind: 'insert', text: ' ' })
+  })
+
+  it('입력이 바뀌어 맞지 않는 후보는 버린다', () => {
+    expect(planCompletion('kubectl gx', 8, ['get'])).toEqual({ kind: 'none' })
+    expect(planCompletion('kubectl', 20, ['get'])).toEqual({ kind: 'none' })
+  })
+
+  it('공통 접두사', () => {
+    expect(commonPrefix(['pod', 'pods'])).toBe('pod')
+    expect(commonPrefix(['a'])).toBe('a')
+    expect(commonPrefix([])).toBe('')
   })
 })

@@ -104,6 +104,11 @@ class Settings(BaseSettings):
     # chat 은 LLM 호출 비용과 직결된다. 사용자당 분당 허용 횟수.
     CHAT_RATE_LIMIT_PER_MINUTE: int = 12
 
+    # 어드민 계정 (쉼표 구분 username). 시연용으로 잠금 없이 모든 미션·AI 모드를 열고,
+    # 진행 중 시도 강제 완료·종료와 진행도 초기화를 쓸 수 있다.
+    # 권한이 username 으로만 정해지므로, 지정한 이름은 배포 직후 먼저 가입해 선점한다.
+    ADMIN_USERNAMES: str = ""
+
     # 배포 단계 표시. production 에서는 기동 시 비밀값이 안전한지 검사한다.
     ENV: str = "development"  # "development" | "production"
 
@@ -112,6 +117,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def admin_usernames(self) -> frozenset[str]:
+        return frozenset(u.strip() for u in self.ADMIN_USERNAMES.split(",") if u.strip())
 
     def assert_secrets_ready(self) -> None:
         """production 기동 시 기본값·약한 SECRET_KEY 를 거절한다.
