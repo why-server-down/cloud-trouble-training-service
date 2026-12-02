@@ -88,12 +88,13 @@ ServiceAccount 의 요청을 `user-*` 와 `chaos-mesh` 로 제한해 이것을 �
 | `create namespaces` | yes |
 | `create pods/exec -n user-x` | yes |
 | `create stresschaos -n chaos-mesh` | yes |
+| `create schedules -n chaos-mesh` | yes (memory_stress 가 Schedule 로 StressChaos 를 반복한다) |
 | `get secrets -n kube-system` | **no** |
 | `create clusterroles` | **no** |
 | `delete nodes` | **no** |
 | `escalate roles -n user-x` | **no** |
 | `bind clusterroles` | **no** |
-| `create podchaos -n chaos-mesh` | **no** (코드가 쓰는 것은 stresschaos 뿐) |
+| `create podchaos -n chaos-mesh` | **no** (코드가 쓰는 것은 schedules·stresschaos 뿐) |
 | `create stresschaos -n user-x` | **no** |
 
 ### Admission 정책

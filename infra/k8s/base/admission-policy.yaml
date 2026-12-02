@@ -52,7 +52,7 @@ spec:
       - apiGroups: ["chaos-mesh.org"]
         apiVersions: ["v1alpha1"]
         operations: ["CREATE", "UPDATE", "DELETE"]
-        resources: ["stresschaos"]
+        resources: ["schedules", "stresschaos"]
   # 이 정책은 백엔드 ServiceAccount 에만 적용한다. 사람이 kubectl 로 하는 작업이나
   # 컨트롤러의 동작을 막지 않는다.
   matchConditions:

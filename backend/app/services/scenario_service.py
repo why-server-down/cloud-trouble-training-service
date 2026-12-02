@@ -392,6 +392,13 @@ class ScenarioService:
                 namespace=namespace,
             )
 
+        # AI 룰이 'running' 만 보더라도 장애의 원인이 고쳐졌는지는 따로 확인한다.
+        if resolved and settings.VALIDATION_BACKEND != "mock":
+            resolved = await self._vrs.fault_invariants_hold(
+                fault_type=scenario.fault_type,
+                namespace=namespace,
+            )
+
         # AI 판정은 **advisory 로만** 쓴다. mechanical 결과를 뒤집지 않는다.
         #
         # 이전에는 confidence >= 0.7 이면 resolved 를 LLM 판정으로 덮어썼다.

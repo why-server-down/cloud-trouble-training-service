@@ -14,6 +14,10 @@ from app.core import environments
 RETRY_MESSAGE = "틀렸습니다. 다시 시도해 주세요."
 SUCCESS_MESSAGE = "미션을 완료했습니다."
 
+# memory_stress 해결로 보는 최소 memory limit. Chaos Mesh 가 64MB 부하를 30초마다 거는 동안
+# nginx 포함 peak 가 80MiB 였다(실측). 여유를 두어 96Mi 로 잡는다. 기본값 128Mi 는 통과한다.
+MEMORY_STRESS_MIN_LIMIT_BYTES = 96 * 1024 * 1024
+
 
 @dataclass
 class ValidationResult:
@@ -77,7 +81,7 @@ class MissionValidationQueries:
             {NGINX_ROLLOUT_HEALTHY}
             and on() (min(kube_pod_container_resource_limits{{
                 namespace="{{namespace}}",container="nginx",resource="memory"
-            }}) > 10 * 1024 * 1024)
+            }}) >= {MEMORY_STRESS_MIN_LIMIT_BYTES})
         """,
         "service_misconfig": """
             sum(kube_endpoint_address{
@@ -238,18 +242,14 @@ class K8sValidationService(BaseValidationService):
             
             limits = nginx_container.resources.limits or {}
             memory_limit = limits.get("memory", "")
-            
+
             if not memory_limit:
                 return self._retry()
-            
-            import re
-            match = re.match(r"(\d+)(Mi|Gi|M|G)?", memory_limit)
-            if match:
-                value = int(match.group(1))
-                unit = match.group(2)
-                if (unit == "Mi" or not unit) and value <= 10:
-                    return self._retry()
-            else:
+
+            from kubernetes.utils import parse_quantity
+            # Chaos Mesh 부하(64MB)가 계속 실리므로 그보다 넉넉해야 한다. 예전 기준(> 10Mi)은
+            # 주입값 6Mi 만 넘으면 통과했고, Mi 가 아닌 단위(M, Gi 등)는 값을 보지 않았다.
+            if parse_quantity(memory_limit) < MEMORY_STRESS_MIN_LIMIT_BYTES:
                 return self._retry()
             if not self._rollout_complete(dep):
                 return self._retry()
