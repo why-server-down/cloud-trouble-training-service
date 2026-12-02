@@ -707,7 +707,7 @@ const useHintWithChat = async (token: string, hintLevel: number) => {
 
 **사전 요구사항:**
 - Docker Desktop (Kubernetes 활성화 필수)
-- Chaos Mesh 설치: `helm install chaos-mesh chaos-mesh/chaos-mesh -n chaos-testing`
+- Chaos Mesh 설치: `helm install chaos-mesh chaos-mesh/chaos-mesh -n chaos-mesh --create-namespace`
 
 ```bash
 # 프로젝트 루트에서
