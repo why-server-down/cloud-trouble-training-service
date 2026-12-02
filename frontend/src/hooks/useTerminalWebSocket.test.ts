@@ -204,3 +204,44 @@ describe('재연결 상한 (FE-07 회귀)', () => {
     window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired)
   })
 })
+
+describe('Tab 자동완성 요청', () => {
+  it('줄만 보내고(네임스페이스는 보내지 않는다) 같은 request_id 응답으로 풀린다', async () => {
+    const { result } = renderSocket()
+    const socket = FakeWebSocket.instances[0]
+    act(() => socket.open())
+
+    let pending: Promise<unknown> | undefined
+    act(() => {
+      pending = result.current.requestCompletion('kubectl get po')
+    })
+    const sent = JSON.parse(socket.sent[0])
+    expect(sent).toEqual({ type: 'complete', line: 'kubectl get po', request_id: sent.request_id })
+
+    // 다른 요청 번호의 응답은 무시한다
+    act(() => socket.onmessage?.({ data: JSON.stringify({ type: 'completion', request_id: 999, start: 0, candidates: ['x'] }) }))
+    act(() => socket.onmessage?.({
+      data: JSON.stringify({ type: 'completion', request_id: sent.request_id, start: 12, candidates: ['pod', 'pods', 3] }),
+    }))
+    await expect(pending).resolves.toEqual({ start: 12, candidates: ['pod', 'pods'] })
+  })
+
+  it('연결이 없으면 보내지 않고 null 이다', async () => {
+    const { result } = renderSocket()
+    await expect(result.current.requestCompletion('kubectl ')).resolves.toBeNull()
+    expect(FakeWebSocket.instances[0].sent).toEqual([])
+  })
+
+  it('답이 없으면 시간이 지나 null 로 풀린다', async () => {
+    const { result } = renderSocket()
+    act(() => FakeWebSocket.instances[0].open())
+    let pending: Promise<unknown> | undefined
+    act(() => {
+      pending = result.current.requestCompletion('kubectl ')
+    })
+    act(() => {
+      vi.advanceTimersByTime(4000)
+    })
+    await expect(pending).resolves.toBeNull()
+  })
+})

@@ -113,6 +113,8 @@ export interface UserProfileResponse {
   created_at: string
   missions_completed: number
   total_score: number
+  /** 어드민 메뉴 노출용. 이전 백엔드에는 없을 수 있다. 권한 판단은 서버가 매 요청 다시 한다. */
+  is_admin?: boolean
 }
 
 /**
@@ -739,3 +741,60 @@ export const requestScenarioHint = async (token: string): Promise<MissionAttempt
   return withEnvironment(await response.json() as MissionAttemptResponse, 'AI 시나리오 힌트')
 }
 
+
+// Admin (시연용, ADMIN_USERNAMES 계정만. 그 외는 서버가 403)
+
+export interface AdminActiveAttempt {
+  id: string
+  attempt_type: 'static_mission' | 'ai_scenario'
+  environment: EnvironmentId
+  title: string | null
+  start_time: string
+}
+
+export interface AdminUserSummary {
+  id: string
+  username: string
+  created_at: string
+  is_admin: boolean
+  completed: number
+  total_score: number
+  active_attempt: AdminActiveAttempt | null
+}
+
+export interface AdminResetResponse {
+  username: string
+  attempts_deleted: number
+  scenarios_deleted: number
+  active_attempt_closed: boolean
+}
+
+export const listAdminUsers = (token: string) =>
+  getAuthorizedJson<AdminUserSummary[]>(token, '/api/admin/users', '사용자 목록을 불러오지 못했습니다')
+
+const postAdmin = async <T>(token: string, path: string, fallback: string): Promise<T> => {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!response.ok) throw new ApiError(await getErrorDetail(response, fallback), response.status)
+  return response.json()
+}
+
+/** 진행 중 시도를 검증 없이 완료한다. 점수는 정상 완료와 같은 식이다. */
+export const adminCompleteAttempt = (token: string, userId: string) =>
+  postAdmin<MissionAttemptResponse>(
+    token, `/api/admin/users/${encodeURIComponent(userId)}/attempt/complete`, '강제 완료에 실패했습니다',
+  )
+
+/** 진행 중 시도를 포기 처리하고 주입된 장애를 되돌린다. */
+export const adminAbandonAttempt = (token: string, userId: string) =>
+  postAdmin<MissionAttemptResponse>(
+    token, `/api/admin/users/${encodeURIComponent(userId)}/attempt/abandon`, '강제 종료에 실패했습니다',
+  )
+
+/** 시도·AI 시나리오·튜터 대화를 지워 진행도를 처음으로 되돌린다. 계정은 남는다. */
+export const adminResetProgress = (token: string, userId: string) =>
+  postAdmin<AdminResetResponse>(
+    token, `/api/admin/users/${encodeURIComponent(userId)}/reset`, '진행도 초기화에 실패했습니다',
+  )
