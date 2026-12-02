@@ -14,6 +14,10 @@
 
 services:
   frontend:
+    # 기본 compose 의 3000 을 대체한다. ports 는 compose 파일끼리 합쳐지므로
+    # !override 없이 적으면 3000 도 함께 열려 충돌한다(compose v2.24.4 이상 필요).
+    ports: !override
+      - "127.0.0.1:${FRONTEND_PORT:-3080}:80"
     build:
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:?배포 도메인을 VITE_API_BASE_URL 에 지정하세요 (예 https://afterfail.example.com)}
@@ -41,6 +45,9 @@ services:
       ENABLED_ENVIRONMENTS: ${ENABLED_ENVIRONMENTS:-kubernetes,linux}
 
   postgres:
+    # backend 는 compose 내부 네트워크(postgres:5432)로 접속하므로 호스트 포트가 필요 없다.
+    # 호스트에 이미 5432 를 쓰는 Postgres 가 있어도 충돌하지 않게 아예 열지 않는다.
+    ports: !reset []
     environment:
       # 볼륨이 처음 만들어질 때만 적용된다. 이미 초기화된 볼륨은 비밀번호가 바뀌지 않는다.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 를 지정하세요}
