@@ -114,8 +114,9 @@ backend 이미지의 kubectl은 v1.30이라 클러스터(v1.34)와 버전 차이
 ## 4. 리버스 프록시 + TLS
 
 모든 포트는 `127.0.0.1`에만 열린다. 호스트에서 frontend(`FRONTEND_PORT`, 기본 `3080`)만 공개한다.
-배포 override는 frontend 포트를 3000에서 옮기고 Postgres 호스트 포트(5432)는 열지 않는다.
-호스트에 이미 3000·5432를 쓰는 서비스가 있어도 충돌하지 않는다. `!override`·`!reset` 문법을 쓰므로
+배포 override는 frontend 포트를 3000에서 옮기고 backend(8000)·Postgres(5432)·Qdrant(6333/6334)의
+호스트 포트는 열지 않는다. 모두 compose 내부 네트워크로만 통신한다. 그래서 호스트에 이미 같은 포트를
+쓰는 서비스가 있어도 충돌하지 않는다. 상태 확인은 `curl localhost:3080/health`(frontend 경유)로 한다. `!override`·`!reset` 문법을 쓰므로
 Docker Compose v2.24.4 이상이 필요하다(`docker compose version`).
 `/api`, `/ws`는 frontend 컨테이너의 nginx가 backend로 넘긴다.
 
