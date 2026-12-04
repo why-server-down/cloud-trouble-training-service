@@ -18,7 +18,7 @@ AfterFail은 사용자마다 격리된 Kubernetes 네임스페이스를 만들�
 
 세 단계 루프로 돌아갑니다.
 
-1. Attack — Chaos Mesh가 사용자 네임스페이스의 리소스에 장애를 주입합니다.
+1. Attack — 사용자 환경에 장애를 주입합니다. Kubernetes에서 메모리 부족 같은 리소스 장애는 Chaos Mesh가, 이미지·selector·probe 같은 설정 장애는 매니페스트 변경으로 만듭니다. Docker·Linux 환경은 샌드박스 안에서 컨테이너·프로세스를 조작합니다.
 2. Defend — 사용자가 터미널에서 장애를 진단하고 해결합니다. 막히면 AI 튜터에게 힌트를 요청합니다.
 3. Score — Kubernetes API 또는 Prometheus가 정상화를 감지하면 점수가 부여됩니다.
 

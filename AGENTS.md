@@ -6,7 +6,8 @@
 > 루트 `CLAUDE.md`는 이 파일을 가리키는 포인터이며, 규칙을 바꿀 때는 여기만 수정한다.
 
 ## 핵심 메커니즘
-1. Attack - Chaos Mesh가 사용자 Pod 공격 (고정 4개 미션 + AI 동적 생성)
+1. Attack - 사용자 환경에 장애 주입 (고정 미션 + AI 동적 생성). K8s 리소스 장애(memory_stress·oom_killed)는
+   Chaos Mesh Schedule, 설정 장애는 매니페스트 patch, Docker/Linux 는 샌드박스 안 조작
 2. Defend - 사용자가 kubectl로 장애 해결 (AI 튜터가 소크라테스식 힌트 제공)
 3. Score - K8s API/Prometheus가 정상화 감지 → 점수 부여
 
